@@ -8,7 +8,7 @@
 ## Technical Constraints & Architecture
 - **Hosting:** Static GitHub Pages (`index.html` at repo root on `main`).
 - **YouTube Error 153:** YouTube blocks embeds in sandboxed/null-origin viewers (like Gemini's in-app preview or `file://`). Always keep `referrerpolicy="strict-origin-when-cross-origin"` on the page/iframe and run over a real `https://` origin (or `http://localhost:8000` during local dev).
-- **State & Sharing:** Edits persist in `localStorage` and can be shared via URL hash (`#hymns=...`) so UI pushes to `index.html` never overwrite saved timestamps or video swaps. (Open to upgrading to Firebase Realtime Database later for automatic live sync.)
+- **State & Sharing:** Edits persist in `localStorage`, share via URL hash (`#hymns=...`), and auto-sync live across devices via Firebase Realtime Database (`https://hymn-stitcher-default-rtdb.firebaseio.com`).
 - **iPad UX:** Split-screen layout in landscape (sticky 16:9 player + timestamp capture on left, scrollable hymn list/editor on right), `touch-action: manipulation`, 48px+ touch targets, 16px+ inputs to prevent iOS auto-zoom, `playsinline: 1`.
 
 ## Local Dev & Deploy Commands
