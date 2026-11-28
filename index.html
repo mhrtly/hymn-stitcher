@@ -109,9 +109,9 @@
     <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3.5 shrink-0">
       <!-- Left: Local Save Status & Share Button -->
       <div class="flex items-center gap-2">
-        <span id="sync-pill" class="inline-flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-full text-xs sm:text-sm font-semibold bg-sanctuary-surface border border-sanctuary-border text-sanctuary-muted">
+        <span id="sync-pill" class="inline-flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-full text-xs sm:text-sm font-semibold bg-sanctuary-surface border border-sanctuary-border text-sanctuary-muted" title="Saved in this browser. Tap Share to send changes to another device.">
           <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
-          <span id="sync-text">Saved</span>
+          <span id="sync-text">Saved on this device</span>
         </span>
 
         <button
@@ -360,6 +360,23 @@
           <!-- KID-FRIENDLY CLIP MAKER BAR (EDIT MODE ONLY)                      -->
           <!-- ================================================================= -->
           <div id="edit-capture-bar" class="mt-3 bg-sanctuary-surface rounded-2xl p-3.5 sm:p-4 border border-sanctuary-border space-y-3.5">
+
+            <!-- Preview vs Full Video Switch (Defaults to Presentation Preview with Fades & Stop) -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-sanctuary-border/80">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-sanctuary-muted">Playback:</span>
+                <button
+                  id="btn-toggle-edit-preview"
+                  type="button"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl text-xs sm:text-sm font-extrabold border-2 transition-all active:scale-95"
+                >
+                  Presentation Preview (Fades + Stop)
+                </button>
+              </div>
+              <span id="edit-preview-hint" class="text-[11px] sm:text-xs text-sanctuary-muted">
+                Plays just like the show
+              </span>
+            </div>
 
             <!-- Visual Clip Timeline (tap anywhere to jump) -->
             <div class="space-y-1.5">
@@ -996,13 +1013,13 @@
 
     let hasStarted = false;
     let isPlaying = false;
+    let editPreviewMode = true; // Default: Edit & Pick plays identically to Present Mode (fades + hard stop at endSec)
     let isTestingClip = false;
-    let testIncludeGuessFade = false;
+    let testIncludeGuessFade = true;
     let videoDuration = 0;
 
     // Reliable clip-boundary & fade tracking
-    let clipPlaybackArmed = false;
-    let clipPlaybackStartedAt = 0;
+    let seekGuardUntil = 0;
     let clipEndHandled = false;
     let loadedVideoId = '';
     let singerRevealed = false;
@@ -1100,6 +1117,8 @@
 
       // Edit Mode (Left Column)
       editCaptureBar: document.getElementById('edit-capture-bar'),
+      btnToggleEditPreview: document.getElementById('btn-toggle-edit-preview'),
+      editPreviewHint: document.getElementById('edit-preview-hint'),
       editTrimmerPanel: document.getElementById('edit-trimmer-panel'),
       editLiveTime: document.getElementById('edit-live-time'),
       editVideoDuration: document.getElementById('edit-video-duration'),
@@ -1401,7 +1420,7 @@
       } catch (e) {}
 
       state = JSON.parse(JSON.stringify(BAKED_DATA));
-      setSyncStatus('synced', 'Saved');
+      setSyncStatus('synced', 'Saved on this device');
     }
 
     function saveState(showNotice = false) {
@@ -1415,8 +1434,8 @@
         } catch (e) {}
       }
 
-      setSyncStatus('synced', 'Saved');
-      if (showNotice) showToast('Saved! Tap Share to send your link.');
+      setSyncStatus('synced', 'Saved on this device');
+      if (showNotice) showToast('Saved on this device! Tap Share to send to another device.');
     }
 
     window.addEventListener('hashchange', () => {
@@ -1545,9 +1564,47 @@
         if (overlayState === 'error' || overlayState === 'welcome') {
           setOverlay('none');
         }
-        el.presentStatus.textContent = (mode === 'edit' && !isTestingClip)
+
+        // If user clicked YouTube's own Play button in Edit Preview Mode:
+        // enforce Start/End bounds & Guess-the-Singer reveal just like Presentation Mode!
+        const hymn = state.hymns[currentIndex];
+        const now = (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') ? (ytPlayer.getCurrentTime() || 0) : 0;
+        const inEditPreview = (mode === 'edit' && editPreviewMode);
+
+        if (inEditPreview && performance.now() >= seekGuardUntil) {
+          if (clipEndHandled || now >= hymn.endSec - 0.25) {
+            // Replaying after reaching the end -> cleanly restart from Start Time
+            clipEndHandled = false;
+            singerRevealed = false;
+            testIncludeGuessFade = Boolean(state.settings.guessMode);
+            isTestingClip = true;
+            loadAndPlayCurrentVideo(hymn.startSec, true);
+            updatePlayButtons();
+            return;
+          }
+          if (now < hymn.startSec - 1) {
+            // Started before clip start -> jump to Start Time
+            clipEndHandled = false;
+            singerRevealed = false;
+            testIncludeGuessFade = Boolean(state.settings.guessMode);
+            isTestingClip = true;
+            loadAndPlayCurrentVideo(hymn.startSec, true);
+            updatePlayButtons();
+            return;
+          }
+          // Starting cleanly inside the clip
+          clipEndHandled = false;
+          isTestingClip = true;
+          if (state.settings.guessMode && now <= hymn.startSec + 1.2) {
+            singerRevealed = false;
+            testIncludeGuessFade = true;
+          }
+          updateStageEffects(now, hymn, true, true);
+        }
+
+        el.presentStatus.textContent = (mode === 'edit' && !editPreviewMode)
           ? 'Playing full video'
-          : (isTestingClip ? 'Testing your clip...' : 'Now Playing');
+          : (mode === 'edit' ? 'Previewing presentation clip...' : 'Now Playing');
         updatePlayButtons();
       } else if (event.data === YT.PlayerState.PAUSED) {
         isPlaying = false;
@@ -1562,8 +1619,8 @@
             clipEndHandled = true;
             handleClipComplete();
           }
-        } else if (isTestingClip) {
-          stopClipTest(false, 'Clip test finished!');
+        } else if (isTestingClip || (mode === 'edit' && editPreviewMode)) {
+          stopClipTest(false, 'Clip finished!');
         }
         updatePlayButtons();
       }
@@ -1573,7 +1630,8 @@
       isPlaying = false;
       isTestingClip = false;
       testIncludeGuessFade = false;
-      clipPlaybackArmed = false;
+      seekGuardUntil = 0;
+      clipEndHandled = false;
       setCurtainOpacity(0);
       restoreVolume();
       clearTitleCardTimer();
@@ -1612,8 +1670,8 @@
       if (nextMode !== 'edit' && nextMode !== 'present') return;
       mode = nextMode;
       isTestingClip = false;
-      testIncludeGuessFade = false;
-      clipPlaybackArmed = false;
+      testIncludeGuessFade = Boolean(state.settings.guessMode);
+      seekGuardUntil = 0;
       clipEndHandled = false;
       singerRevealed = false;
       setCurtainOpacity(0);
@@ -1672,9 +1730,20 @@
       // Edit mode Play / Pause button
       el.btnScrubPlay.textContent = isPlaying ? 'Pause' : 'Play';
 
-      // Edit mode Test My Clip button active state
+      // Edit mode Preview vs Full Video pill
       const hymn = state.hymns[currentIndex];
-      if (isTestingClip) {
+      if (editPreviewMode) {
+        el.btnToggleEditPreview.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl text-xs sm:text-sm font-extrabold border-2 border-violet-300 bg-violet-500/25 text-violet-100 transition-all active:scale-95';
+        el.btnToggleEditPreview.textContent = `Presentation Preview (Stops at ${formatTime(hymn.endSec)})`;
+        el.editPreviewHint.textContent = 'Shows fades & stops at End Time (tap to unlock full video)';
+      } else {
+        el.btnToggleEditPreview.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl text-xs sm:text-sm font-extrabold border-2 border-sanctuary-border bg-sanctuary-bg text-sanctuary-muted hover:text-sanctuary-cream transition-all active:scale-95';
+        el.btnToggleEditPreview.textContent = 'Full Video (No Fades / No Stop)';
+        el.editPreviewHint.textContent = 'Free listening mode — tap to re-enable fades & stop';
+      }
+
+      // Edit mode Test My Clip button active state
+      if (isTestingClip && isPlaying) {
         el.btnTestClip.className = 'flex items-center justify-center gap-2 px-4 py-3.5 min-h-[56px] rounded-2xl bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-base shadow-md active:scale-95 transition-transform';
         el.testClipIcon.innerHTML = '<rect x="6" y="6" width="12" height="12" rx="1.5"/>';
         el.testClipLabel.textContent = `Stop Test (ends ${formatTime(hymn.endSec)})`;
@@ -2007,8 +2076,7 @@
 
     function stopClipTest(pauseVideo = true, toastMsg = '') {
       isTestingClip = false;
-      testIncludeGuessFade = false;
-      clipPlaybackArmed = false;
+      seekGuardUntil = 0;
       clipEndHandled = false;
       if (pauseVideo && ytReady && ytPlayer) {
         try { ytPlayer.pauseVideo(); } catch (e) {}
@@ -2020,26 +2088,29 @@
       if (toastMsg) showToast(toastMsg);
     }
 
-    function updateStageEffects(now, hymn, enforceClipBounds) {
+    function updateStageEffects(now, hymn, enforceClipBounds, actuallyPlaying) {
       if (!enforceClipBounds) {
         setCurtainOpacity(0);
         restoreVolume();
         return;
       }
 
+      const seekPending = performance.now() < seekGuardUntil;
       let fadeInBlack = 0;
       let fadeOutBlack = 0;
 
       // 1. Guess the Singer slow black -> transparent reveal
+      // Active in Present Mode AND in Edit Presentation Preview Mode whenever Guess Mode is ON
       const useGuessFade = state.settings.guessMode
         && !singerRevealed
-        && (mode === 'present' || (mode === 'edit' && testIncludeGuessFade));
+        && (mode === 'present' || (mode === 'edit' && editPreviewMode && testIncludeGuessFade));
 
       if (useGuessFade) {
         const revealSec = Math.max(1, Number(state.settings.revealSeconds) || 15);
-        if (!clipPlaybackArmed) {
+        // Only hold the black curtain while actively playing (or mid-reveal / buffering inside clip)
+        if (seekPending) {
           fadeInBlack = 1;
-        } else {
+        } else if (actuallyPlaying || (mode === 'present' && hasStarted)) {
           const elapsed = Math.max(0, now - hymn.startSec);
           if (elapsed >= revealSec) {
             fadeInBlack = 0;
@@ -2049,12 +2120,18 @@
           } else {
             fadeInBlack = 1 - (elapsed / revealSec);
           }
+        } else if (now > hymn.startSec + 0.15 && now < hymn.startSec + revealSec) {
+          // Paused mid-reveal -> freeze the fade right where it is
+          fadeInBlack = 1 - ((now - hymn.startSec) / revealSec);
+        } else {
+          // Cued / paused before playing in Edit mode -> keep video thumbnail visible until Play is pressed
+          fadeInBlack = 0;
         }
       }
 
       // 2. Smooth video & audio fade-out over the last N seconds
       const fadeOutSec = Math.max(0, Number(state.settings.fadeOutSeconds ?? 3));
-      if (clipPlaybackArmed && fadeOutSec > 0 && hymn.endSec > hymn.startSec) {
+      if (!seekPending && fadeOutSec > 0 && hymn.endSec > hymn.startSec && (actuallyPlaying || clipEndHandled)) {
         const remaining = hymn.endSec - now;
         if (remaining <= fadeOutSec) {
           const t = Math.min(1, Math.max(0, remaining / fadeOutSec)); // 1 -> 0
@@ -2064,7 +2141,7 @@
         } else {
           restoreVolume();
         }
-      } else {
+      } else if (!clipEndHandled) {
         restoreVolume();
       }
 
@@ -2081,10 +2158,13 @@
         const now = ytPlayer.getCurrentTime() || 0;
         const hymn = state.hymns[currentIndex];
         const playerState = (typeof ytPlayer.getPlayerState === 'function') ? ytPlayer.getPlayerState() : -1;
-        const actuallyPlaying = (playerState === 1) || isPlaying;
+        const actuallyPlaying = (playerState === 1);
 
-        if (playerState === 1 && !isPlaying) {
+        if (actuallyPlaying && !isPlaying) {
           isPlaying = true;
+          updatePlayButtons();
+        } else if ((playerState === 2 || playerState === 0) && isPlaying) {
+          isPlaying = false;
           updatePlayButtons();
         }
 
@@ -2104,24 +2184,27 @@
           el.presentTime.textContent = `${formatTime(Math.min(elapsed, clipLen))} / ${formatTime(clipLen)}`;
         }
 
+        // Enforce presentation fades + hard end-stop in Present Mode AND Edit Presentation Preview Mode!
         const enforceClipBounds = (mode === 'present' && hasStarted && overlayState === 'none')
-          || (mode === 'edit' && isTestingClip);
+          || (mode === 'edit' && editPreviewMode);
 
-        // Arm clip-end guard once YouTube has actually seeked into the clip
-        // (Prevents stale getCurrentTime() from a previous position > endSec from misfiring!)
-        if (enforceClipBounds && !clipPlaybackArmed && !clipEndHandled) {
-          const inClipWindow = (now < hymn.endSec - 0.15) || (hymn.endSec - hymn.startSec <= 1);
-          const timedOutGuard = (performance.now() - clipPlaybackStartedAt) > 1500;
-          if (actuallyPlaying && (inClipWindow || timedOutGuard)) {
-            clipPlaybackArmed = true;
-          }
+        // Clear explicit seek grace window as soon as YouTube lands inside the clip
+        if (seekGuardUntil > 0 && now < hymn.endSec - 0.15) {
+          seekGuardUntil = 0;
         }
 
         // Update Guess the Singer fade-in & end-of-clip video/audio fade-out
-        updateStageEffects(now, hymn, enforceClipBounds);
+        updateStageEffects(now, hymn, enforceClipBounds, actuallyPlaying);
 
-        // Reliably stop at End Time in Present Mode OR while Testing a Clip in Edit Mode
-        if (enforceClipBounds && clipPlaybackArmed && !clipEndHandled && actuallyPlaying && hymn.endSec > hymn.startSec && now >= hymn.endSec) {
+        // HARD STOP at End Time (works regardless of whether user clicked YouTube Play, our Play, Spacebar, or Test!)
+        if (
+          enforceClipBounds &&
+          !clipEndHandled &&
+          performance.now() >= seekGuardUntil &&
+          (actuallyPlaying || playerState === 3) &&
+          hymn.endSec > hymn.startSec &&
+          now >= hymn.endSec
+        ) {
           clipEndHandled = true;
           const fadeOutSec = Math.max(0, Number(state.settings.fadeOutSeconds ?? 3));
           if (fadeOutSec > 0) {
@@ -2132,18 +2215,16 @@
 
           if (mode === 'edit') {
             isTestingClip = false;
-            testIncludeGuessFade = false;
-            clipPlaybackArmed = false;
             isPlaying = false;
             updatePlayButtons();
             showToast('Stopped at End Time (' + formatTime(hymn.endSec) + ')!');
-            // Lift the black curtain & restore volume shortly after stopping the test
+            // Keep curtain black briefly so fade-out feels complete, then lift so user can keep editing
             setTimeout(() => {
-              if (!isTestingClip && mode === 'edit') {
+              if (!isPlaying && mode === 'edit') {
                 setCurtainOpacity(0);
                 restoreVolume();
               }
-            }, 650);
+            }, 800);
           } else {
             handleClipComplete();
           }
@@ -2155,8 +2236,8 @@
       if (index < 0 || index >= state.hymns.length) return;
       currentIndex = index;
       isTestingClip = false;
-      testIncludeGuessFade = false;
-      clipPlaybackArmed = false;
+      testIncludeGuessFade = Boolean(state.settings.guessMode);
+      seekGuardUntil = 0;
       clipEndHandled = false;
       singerRevealed = false;
       videoDuration = 0;
@@ -2198,15 +2279,14 @@
       const start = Math.max(0, Number(startSec) || 0);
       el.presentStatus.textContent = 'Starting video...';
 
-      // Reset clip guard & volume before playback starts
-      clipPlaybackArmed = false;
+      // Set short seek guard (clears early as soon as getCurrentTime() lands < endSec)
+      seekGuardUntil = performance.now() + 900;
       clipEndHandled = false;
-      clipPlaybackStartedAt = performance.now();
       restoreVolume();
 
-      // If Guess the Singer fade-in is active, pull black curtain down immediately before video appears!
+      // Pull black curtain down immediately before video appears when Guess the Singer fade-in is active
       const useGuessFade = enforceBounds && state.settings.guessMode && !singerRevealed
-        && (mode === 'present' || (mode === 'edit' && testIncludeGuessFade));
+        && (mode === 'present' || (mode === 'edit' && editPreviewMode && testIncludeGuessFade));
       setCurtainOpacity(useGuessFade ? 1 : 0);
 
       if (!ytReady || !ytPlayer) {
@@ -2239,9 +2319,9 @@
       currentIndex = index;
       hasStarted = true;
       isTestingClip = false;
-      testIncludeGuessFade = false;
+      testIncludeGuessFade = Boolean(state.settings.guessMode);
       singerRevealed = false;
-      clipPlaybackArmed = false;
+      seekGuardUntil = 0;
       clipEndHandled = false;
       videoDuration = 0;
       restoreVolume();
@@ -2298,7 +2378,7 @@
 
     function handleClipComplete() {
       isPlaying = false;
-      clipPlaybackArmed = false;
+      seekGuardUntil = 0;
       el.presentProgress.style.width = '100%';
       restoreVolume();
       updatePlayButtons();
@@ -2346,16 +2426,54 @@
           return;
         }
       }
+
       if (!ytReady || !ytPlayer) return;
-      if (isPlaying) ytPlayer.pauseVideo();
-      else ytPlayer.playVideo();
+
+      if (isPlaying) {
+        ytPlayer.pauseVideo();
+        return;
+      }
+
+      // In Edit Presentation Preview mode, pressing Play starts/replays cleanly within [startSec, endSec]
+      if (mode === 'edit' && editPreviewMode) {
+        const hymn = state.hymns[currentIndex];
+        const now = ytPlayer.getCurrentTime?.() || 0;
+        if (clipEndHandled || now >= hymn.endSec - 0.3 || now < hymn.startSec - 0.5) {
+          singerRevealed = false;
+          testIncludeGuessFade = Boolean(state.settings.guessMode);
+          isTestingClip = true;
+          updatePlayButtons();
+          loadAndPlayCurrentVideo(hymn.startSec, true);
+          return;
+        }
+        // Resuming from right at startSec -> snap black curtain before play if Guess Mode is ON
+        if (state.settings.guessMode && now <= hymn.startSec + 0.5) {
+          singerRevealed = false;
+          testIncludeGuessFade = true;
+          setCurtainOpacity(1);
+        }
+        isTestingClip = true;
+        updatePlayButtons();
+      }
+
+      ytPlayer.playVideo();
     }
 
     function scrubBy(deltaSec) {
       if (!ytReady || !ytPlayer) return;
-      if (isTestingClip) stopClipTest(false);
       const now = ytPlayer.getCurrentTime?.() || 0;
+      const hymn = state.hymns[currentIndex];
       const next = Math.max(0, now + deltaSec);
+      clipEndHandled = false;
+      // If user explicitly scrubs past End Time in Edit Mode, unlock Full Video so they can explore freely
+      if (mode === 'edit' && editPreviewMode && next >= hymn.endSec) {
+        editPreviewMode = false;
+        isTestingClip = false;
+        setCurtainOpacity(0);
+        restoreVolume();
+        updatePlayButtons();
+        showToast('Unlocked Full Video so you can listen past ' + formatTime(hymn.endSec));
+      }
       ytPlayer.seekTo(next, true);
       el.editLiveTime.textContent = formatTime(next);
       updateTimelineVisuals(next);
@@ -2505,6 +2623,21 @@
       el.fullscreenLabel.textContent = document.fullscreenElement ? 'Exit Full' : 'Full Screen';
     });
 
+    // Edit Mode: Presentation Preview vs Full Video Toggle
+    el.btnToggleEditPreview.addEventListener('click', () => {
+      editPreviewMode = !editPreviewMode;
+      clipEndHandled = false;
+      if (!editPreviewMode) {
+        isTestingClip = false;
+        setCurtainOpacity(0);
+        restoreVolume();
+        showToast('Full Video mode: plays past End Time with no fades');
+      } else {
+        showToast('Presentation Preview ON: shows fades & stops at End Time');
+      }
+      updatePlayButtons();
+    });
+
     // Edit Mode: Interactive Timeline Tap-to-Seek
     el.clipTimeline.addEventListener('click', (e) => {
       if (!ytReady || !ytPlayer) return;
@@ -2513,7 +2646,15 @@
       const hymn = state.hymns[currentIndex];
       const total = Math.max(videoDuration, hymn.endSec + 15, 60);
       const target = Math.floor(ratio * total);
-      if (isTestingClip) stopClipTest(false);
+      clipEndHandled = false;
+      if (editPreviewMode && (target >= hymn.endSec || target < hymn.startSec)) {
+        editPreviewMode = false;
+        isTestingClip = false;
+        setCurtainOpacity(0);
+        restoreVolume();
+        updatePlayButtons();
+        showToast('Unlocked Full Video so you can pick a new time');
+      }
       ytPlayer.seekTo(target, true);
       el.editLiveTime.textContent = formatTime(target);
       updateTimelineVisuals(target);
@@ -2524,13 +2665,7 @@
     el.btnScrubBack1.addEventListener('click', () => scrubBy(-1));
     el.btnScrubFwd1.addEventListener('click', () => scrubBy(1));
     el.btnScrubFwd5.addEventListener('click', () => scrubBy(5));
-    el.btnScrubPlay.addEventListener('click', () => {
-      if (isTestingClip) {
-        stopClipTest(true);
-        return;
-      }
-      togglePlayPause();
-    });
+    el.btnScrubPlay.addEventListener('click', togglePlayPause);
 
     el.btnSetStartNow.addEventListener('click', () => {
       if (!ytReady || !ytPlayer) {
@@ -2558,6 +2693,7 @@
         return;
       }
       hymn.endSec = now;
+      editPreviewMode = true;
       if (isTestingClip) stopClipTest(true);
       else try { ytPlayer.pauseVideo(); } catch (e) {}
       renderAll();
@@ -2565,15 +2701,16 @@
       showToast('End set to ' + formatTime(hymn.endSec) + '!');
     });
 
-    // Quick Preview Helpers (Play from Start / Check Last 5 Seconds — both stop cleanly at End Time!)
+    // Quick Preview Helpers (Play from Start / Check Last 5 Seconds — both play with fades & stop cleanly at End Time!)
     el.btnJumpStart.addEventListener('click', () => {
       const hymn = state.hymns[currentIndex];
+      editPreviewMode = true;
       isTestingClip = true;
-      testIncludeGuessFade = false;
-      singerRevealed = true;
+      testIncludeGuessFade = Boolean(state.settings.guessMode);
+      singerRevealed = !state.settings.guessMode;
       updatePlayButtons();
       loadAndPlayCurrentVideo(hymn.startSec, true);
-      showToast(`Playing from Start (${formatTime(hymn.startSec)} → ${formatTime(hymn.endSec)})`);
+      showToast(`Playing clip (${formatTime(hymn.startSec)} → ${formatTime(hymn.endSec)})`);
     });
 
     el.btnCheckEnding.addEventListener('click', () => {
@@ -2581,6 +2718,7 @@
       const fadeOutSec = Math.max(0, Number(state.settings.fadeOutSeconds ?? 3));
       const lookback = Math.max(5, fadeOutSec + 2);
       const previewStart = Math.max(hymn.startSec, hymn.endSec - lookback);
+      editPreviewMode = true;
       isTestingClip = true;
       testIncludeGuessFade = false;
       singerRevealed = true;
@@ -2621,13 +2759,14 @@
       saveState(false);
     });
 
-    // Step 3: Test My Clip (stops reliably at End Time, previews Guess Mode & Fade-Out!)
+    // Step 3: Test My Clip (always enables Presentation Preview with black overlay, fade-out, and hard End stop!)
     el.btnTestClip.addEventListener('click', () => {
-      if (isTestingClip) {
+      if (isTestingClip && isPlaying) {
         stopClipTest(true, 'Stopped clip test');
         return;
       }
       const hymn = state.hymns[currentIndex];
+      editPreviewMode = true;
       isTestingClip = true;
       testIncludeGuessFade = Boolean(state.settings.guessMode);
       singerRevealed = !state.settings.guessMode;
@@ -2654,6 +2793,9 @@
     // Show Effects: Guess the Singer Mode & Fade-Out
     el.btnToggleGuess.addEventListener('click', () => {
       state.settings.guessMode = !state.settings.guessMode;
+      testIncludeGuessFade = Boolean(state.settings.guessMode);
+      singerRevealed = !state.settings.guessMode;
+      if (!state.settings.guessMode) setCurtainOpacity(0);
       renderAll();
       saveState(false);
       showToast(state.settings.guessMode
@@ -2664,6 +2806,8 @@
     function setRevealSeconds(val) {
       const n = Math.max(1, Math.min(120, Math.round(Number(val) || 15)));
       state.settings.revealSeconds = n;
+      testIncludeGuessFade = Boolean(state.settings.guessMode);
+      singerRevealed = false;
       renderSettingsCard();
       renderHeader();
       saveState(false);
