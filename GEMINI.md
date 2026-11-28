@@ -12,6 +12,7 @@
 - **iPad UX:** Split-screen layout in landscape (sticky 16:9 player + timestamp capture on left, scrollable hymn list/editor on right), `touch-action: manipulation`, 48px+ touch targets, 16px+ inputs to prevent iOS auto-zoom, `playsinline: 1`.
 
 ## Local Dev & Deploy Commands
+- **Auto-Deploy Rule:** Always commit and push any changes straight to GitHub (`main`) without asking first so GitHub Pages stays live automatically.
 - Local preview (avoids YouTube `file://` block): `python3 -m http.server 8000` then open `http://localhost:8000`
 - Publish update to GitHub Pages: `git add index.html GEMINI.md && git commit -m "Update hymn player" && git push`
 
