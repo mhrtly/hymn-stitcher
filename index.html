@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <!-- Required to prevent YouTube Error 153 on embedded playback -->
+  <!-- Prevents YouTube Error 153 on embedded playback -->
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>Church Hymn Presentation Player &amp; Editor</title>
+  <title>Church Hymn Presentation Maker &amp; Player</title>
 
   <!-- Inter Font for Crisp, High-Legibility Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,7 +23,7 @@
           },
           screens: {
             'ipad-p': '700px',
-            'ipad-l': '900px',
+            'ipad-l': '960px',
           },
           colors: {
             sanctuary: {
@@ -42,19 +42,23 @@
     };
   </script>
 
-  <!-- Minimal iPad & Safari Touch Polish -->
+  <!-- iPad, Safari & Touch Polish -->
   <style>
     html, body {
       min-height: 100dvh;
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior-y: none;
     }
-    button, a, [role="button"], input, textarea {
+    button, a, [role="button"], input, textarea, summary {
       touch-action: manipulation;
+    }
+    /* Prevent iOS Safari auto-zoom on inputs */
+    input, textarea {
+      font-size: 16px;
     }
     .safe-shell {
       padding-top: max(0.75rem, env(safe-area-inset-top));
-      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
       padding-left: max(0.875rem, env(safe-area-inset-left));
       padding-right: max(0.875rem, env(safe-area-inset-right));
     }
@@ -65,6 +69,14 @@
         padding-right: max(1.5rem, env(safe-area-inset-right));
       }
     }
+    /* Ensure API-created YouTube iframe fills its 16:9 stage */
+    #yt-player-host,
+    #yt-player-host iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
   </style>
 </head>
 <body class="bg-sanctuary-bg text-sanctuary-cream font-sans flex flex-col antialiased selection:bg-sanctuary-gold selection:text-sanctuary-bg">
@@ -73,12 +85,12 @@
   <!-- RESTRICTED / FILE:// ENVIRONMENT GENTLE NOTICE                        -->
   <!-- ===================================================================== -->
   <div id="file-protocol-banner" class="hidden bg-amber-500/15 border-b border-amber-500/35 px-4 py-2.5 text-center text-sm text-amber-200">
-    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-center gap-2">
-      <span id="file-banner-text">
-        <strong>Heads up:</strong> YouTube blocks embedded videos inside the Gemini app and local files. Download <code class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-xs">index.html</code> and host it free on Netlify Drop or GitHub Pages to play cleanly in Safari.
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-center gap-2">
+      <span>
+        <strong>Heads up:</strong> YouTube blocks videos in local <code class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-xs">file://</code> pages. Open the hosted website or run a local server (<code class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-xs">python3 -m http.server 8000</code>).
       </span>
       <button id="btn-banner-host" type="button" class="px-3 py-1.5 rounded-lg bg-sanctuary-gold text-sanctuary-bg font-extrabold text-xs">
-        Download / Host Guide
+        Share / Host Info
       </button>
       <button id="btn-dismiss-file-banner" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 font-bold text-xs text-amber-100">
         Dismiss
@@ -89,10 +101,10 @@
   <!-- ===================================================================== -->
   <!-- MAIN APP SHELL                                                        -->
   <!-- ===================================================================== -->
-  <div id="app-shell" class="safe-shell w-full max-w-4xl mx-auto flex-1 flex flex-col transition-all duration-200">
+  <div id="app-shell" class="safe-shell w-full max-w-6xl mx-auto flex-1 flex flex-col transition-all duration-200">
 
     <!-- =================================================================== -->
-    <!-- TOP BAR: SAVE STATUS PILL + SEND CHANGES / SHARE + MODE TOGGLE      -->
+    <!-- TOP BAR: SAVE STATUS + SHARE + MODE TOGGLE                          -->
     <!-- =================================================================== -->
     <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3.5 shrink-0">
       <!-- Left: Local Save Status & Share Button -->
@@ -110,88 +122,99 @@
           <svg class="w-4 h-4 text-sanctuary-gold shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
           </svg>
-          <span>Send Changes / Share</span>
+          <span>Share</span>
         </button>
       </div>
 
-      <!-- Right: Segmented Mode Toggle ("Present" | "Edit & Pick") -->
+      <!-- Right: Segmented Mode Toggle ("Edit & Trim" | "Present Show") -->
       <div role="tablist" aria-label="App Mode" class="inline-flex p-1 rounded-2xl bg-sanctuary-surface border border-sanctuary-border">
         <button
-          id="tab-present"
+          id="tab-edit"
           type="button"
           role="tab"
           aria-selected="true"
           class="px-4 sm:px-5 py-2 min-h-[44px] rounded-xl text-sm font-bold transition-all bg-sanctuary-gold text-sanctuary-bg shadow-sm"
         >
-          Present
+          Edit &amp; Pick
         </button>
         <button
-          id="tab-edit"
+          id="tab-present"
           type="button"
           role="tab"
           aria-selected="false"
           class="px-4 sm:px-5 py-2 min-h-[44px] rounded-xl text-sm font-bold transition-all text-sanctuary-muted hover:text-sanctuary-cream"
         >
-          Edit &amp; Pick
+          Present Show
         </button>
       </div>
     </div>
 
     <!-- =================================================================== -->
-    <!-- MAIN WORKSPACE GRID                                                 -->
-    <!-- Present Mode: Single Centered Column                                -->
-    <!-- Edit Mode (iPad Landscape >= 900px): 56% Left / 44% Right Split     -->
-    <!-- Edit Mode (iPad Portrait / Mobile < 900px): Sticky Top Player       -->
+    <!-- ALL-10-DONE CELEBRATION BANNER (Edit Mode Only)                     -->
     <!-- =================================================================== -->
-    <div id="workspace-grid" class="flex-1 flex flex-col gap-4 min-h-0">
+    <div id="all-done-banner" class="hidden mb-3.5 rounded-2xl bg-emerald-500/15 border-2 border-emerald-400/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="text-2xl" aria-hidden="true">&#127881;</span>
+        <div>
+          <div class="font-extrabold text-base sm:text-lg text-emerald-200">All 10 Hymns Are Ready!</div>
+          <div class="text-xs sm:text-sm text-emerald-100/85">Awesome job! Try watching the full presentation now.</div>
+        </div>
+      </div>
+      <button
+        id="btn-banner-present"
+        type="button"
+        class="px-5 py-2.5 min-h-[48px] rounded-xl bg-emerald-400 hover:bg-emerald-300 text-sanctuary-bg font-extrabold text-sm sm:text-base shadow active:scale-95 transition-transform"
+      >
+        Watch Presentation &rarr;
+      </button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MAIN WORKSPACE GRID                                                 -->
+    <!-- Edit Mode (Desktop/iPad Landscape): 58% Left / 42% Right Split      -->
+    <!-- Present Mode: Single Centered Column                                -->
+    <!-- =================================================================== -->
+    <div id="workspace-grid" class="flex-1 grid grid-cols-1 ipad-l:grid-cols-12 gap-4 items-start min-h-0">
 
       <!-- ================================================================= -->
-      <!-- PRIMARY COLUMN: HEADER + VIDEO STAGE + CONTROLS                   -->
+      <!-- PRIMARY COLUMN: HEADER + VIDEO STAGE + TRIMMER OR PRESENT PANEL   -->
       <!-- ================================================================= -->
-      <div id="primary-col" class="flex flex-col min-w-0">
+      <div id="primary-col" class="ipad-l:col-span-7 flex flex-col min-w-0">
 
-        <!-- Present Mode Hymn Header (Hidden in Edit Landscape to save vertical space) -->
+        <!-- Hymn Header -->
         <header id="present-header" class="mb-3">
           <div class="flex flex-wrap items-center gap-2 mb-1.5">
             <span id="header-hymn-counter" class="inline-flex items-center px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold tracking-wide uppercase bg-sanctuary-gold/15 text-sanctuary-gold border border-sanctuary-gold/35">
               Hymn 1 of 10
             </span>
-            <span id="header-verse-note" class="inline-flex items-center px-3 py-1 rounded-full text-xs sm:text-sm font-semibold bg-sanctuary-surface text-sanctuary-cream border border-sanctuary-border">
-              1st verse only
+            <span id="header-verse-note" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-sky-500/15 text-sky-200 border border-sky-400/35">
+              Goal: 1st verse only
             </span>
             <span id="header-ready-badge" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
               </svg>
-              Ready
+              Done!
             </span>
           </div>
 
-          <h1 id="header-hymn-title" class="text-2xl sm:text-4xl font-extrabold tracking-tight text-sanctuary-cream leading-snug">
+          <h1 id="header-hymn-title" class="text-xl sm:text-3xl font-extrabold tracking-tight text-sanctuary-cream leading-snug">
             What a Friend We Have in Jesus
           </h1>
-          <p id="header-hymn-artist" class="text-base sm:text-2xl text-sanctuary-gold font-semibold mt-0.5">
+          <p id="header-hymn-artist" class="text-base sm:text-xl text-sanctuary-gold font-semibold mt-0.5">
             Mahalia Jackson
           </p>
         </header>
 
-        <!-- Sticky Wrapper for Video Player (+ Compact Capture Bar on Mobile/Portrait Edit) -->
-        <div id="sticky-player-wrap" class="bg-sanctuary-bg z-20">
+        <!-- Sticky Wrapper for Video Player (sticks at top on iPad Landscape) -->
+        <div id="sticky-player-wrap" class="bg-sanctuary-bg z-10">
           <!-- 16:9 VIDEO STAGE WITH STRICT MUTUALLY EXCLUSIVE OPAQUE OVERLAYS -->
           <div id="video-stage" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border-2 border-sanctuary-border">
 
-            <!-- Direct YouTube IFrame in DOM so referrerpolicy is strictly preserved -->
-            <iframe
-              id="yt-iframe"
-              class="w-full h-full border-0"
-              src="https://www.youtube.com/embed/KM2kbogwgBM?enablejsapi=1&playsinline=1&rel=0&modestbranding=1"
-              title="Church Hymn Video Player"
-              referrerpolicy="strict-origin-when-cross-origin"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-              allowfullscreen
-            ></iframe>
+            <!-- Empty mount point: YT.Player creates the iframe cleanly here (no src race condition) -->
+            <div id="yt-player-host" class="w-full h-full"></div>
 
-            <!-- OVERLAY: WELCOME (100% Opaque) -->
+            <!-- OVERLAY: WELCOME (Present Mode only, 100% Opaque) -->
             <div id="overlay-welcome" class="hidden absolute inset-0 z-20 bg-sanctuary-bg flex flex-col items-center justify-center text-center p-4 sm:p-8 overflow-y-auto">
               <p class="text-sanctuary-gold font-bold uppercase tracking-widest text-xs sm:text-sm mb-1.5">
                 Hymn Montage &bull; 10 Songs
@@ -289,95 +312,121 @@
               </button>
             </div>
 
-            <!-- OVERLAY: YOUTUBE ERROR CARD (100% Opaque, Zero Clipping) -->
+            <!-- OVERLAY: YOUTUBE ERROR CARD (100% Opaque) -->
             <div id="overlay-error" class="hidden absolute inset-0 z-20 bg-sanctuary-bg flex flex-col items-center justify-center text-center p-4 sm:p-8 overflow-y-auto">
               <h3 id="error-title" class="text-base sm:text-2xl font-extrabold text-sanctuary-cream leading-tight mb-1.5">
                 Video Unavailable Here
               </h3>
               <p id="error-desc" class="text-xs sm:text-base text-sanctuary-muted max-w-md leading-snug mb-4 sm:mb-5">
-                This video could not be embedded. Open it on YouTube or swap in another video in Edit &amp; Pick mode.
+                This video could not be embedded. Open it on YouTube or swap in another video below.
               </p>
-              <div class="grid grid-cols-2 gap-2.5 w-full max-w-xs sm:max-w-sm">
+              <div class="flex flex-wrap items-center justify-center gap-2.5 w-full max-w-md">
+                <button
+                  id="btn-error-retry"
+                  type="button"
+                  class="inline-flex items-center justify-center px-4 py-3 min-h-[48px] rounded-xl bg-sanctuary-surface hover:bg-sanctuary-elevated text-sanctuary-cream font-bold text-sm border border-sanctuary-border transition-colors"
+                >
+                  Try Again
+                </button>
                 <a
                   id="btn-error-yt"
                   href="#"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex items-center justify-center px-3 py-3 min-h-[48px] rounded-xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg font-bold text-sm transition-colors"
+                  class="inline-flex items-center justify-center px-4 py-3 min-h-[48px] rounded-xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg font-bold text-sm transition-colors"
                 >
                   Open on YouTube
                 </a>
                 <button
                   id="btn-error-next"
                   type="button"
-                  class="inline-flex items-center justify-center px-3 py-3 min-h-[48px] rounded-xl bg-sanctuary-surface hover:bg-sanctuary-elevated text-sanctuary-cream font-bold text-sm border border-sanctuary-border transition-colors disabled:opacity-40"
+                  class="inline-flex items-center justify-center px-4 py-3 min-h-[48px] rounded-xl bg-sanctuary-surface hover:bg-sanctuary-elevated text-sanctuary-cream font-bold text-sm border border-sanctuary-border transition-colors disabled:opacity-40"
                 >
-                  Next Hymn
+                  Next Hymn &rarr;
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- COMPACT CAPTURE BAR (Visible ONLY in Edit Mode under player) -->
-          <div id="edit-capture-bar" class="hidden mt-3 bg-sanctuary-surface rounded-2xl p-3 sm:p-4 border border-sanctuary-border space-y-3">
-            <!-- Row 1: Big Live Timestamp + Quick Scrub Controls -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5">
-                <span class="text-xs sm:text-sm font-bold uppercase tracking-wider text-sanctuary-muted">Live Time</span>
-                <span id="edit-live-time" class="px-3.5 py-1.5 rounded-xl bg-sanctuary-bg border border-sanctuary-gold/40 font-mono font-extrabold text-xl sm:text-2xl text-sanctuary-gold tabular-nums">
-                  0:00
+          <!-- ================================================================= -->
+          <!-- KID-FRIENDLY CLIP MAKER BAR (EDIT MODE ONLY)                      -->
+          <!-- ================================================================= -->
+          <div id="edit-capture-bar" class="mt-3 bg-sanctuary-surface rounded-2xl p-3.5 sm:p-4 border border-sanctuary-border space-y-3.5">
+
+            <!-- Visual Clip Timeline (tap anywhere to jump) -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs sm:text-sm font-semibold">
+                <span class="text-sanctuary-muted">
+                  Now: <strong id="edit-live-time" class="font-mono text-base sm:text-lg text-sanctuary-gold tabular-nums">0:00</strong>
+                  <span id="edit-video-duration" class="font-mono text-xs text-sanctuary-muted/75">/ --:--</span>
                 </span>
+                <span id="edit-clip-length" class="font-bold text-emerald-300">My Clip: 0:00 &rarr; 0:55 (0:55)</span>
               </div>
 
-              <div class="flex items-center gap-2">
-                <button id="btn-scrub-back" type="button" class="px-3.5 min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">
-                  -5s
-                </button>
-                <button id="btn-scrub-play" type="button" class="px-4 min-h-[48px] rounded-xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg text-sm sm:text-base font-extrabold active:scale-95">
-                  Play / Pause
-                </button>
-                <button id="btn-scrub-fwd" type="button" class="px-3.5 min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">
-                  +5s
-                </button>
+              <div
+                id="clip-timeline"
+                role="slider"
+                aria-label="Tap to jump in video"
+                tabindex="0"
+                class="relative h-7 rounded-xl bg-sanctuary-bg border border-sanctuary-border cursor-pointer overflow-hidden select-none"
+              >
+                <!-- Highlighted clip range (Start -> End) -->
+                <div id="timeline-clip-range" class="absolute top-0 bottom-0 bg-sanctuary-gold/35 border-x-2 border-sanctuary-gold transition-all duration-150" style="left: 0%; width: 25%;"></div>
+                <!-- Live playhead needle -->
+                <div id="timeline-playhead" class="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)] pointer-events-none" style="left: 0%;"></div>
               </div>
             </div>
 
-            <!-- Row 2: Large Side-by-Side Set Start to Now / Set End to Now -->
-            <div class="grid grid-cols-2 gap-2.5">
+            <!-- Easy Play / Jump Controls -->
+            <div class="grid grid-cols-5 gap-2">
+              <button id="btn-scrub-back5" type="button" class="min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">-5s</button>
+              <button id="btn-scrub-back1" type="button" class="min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">-1s</button>
+              <button id="btn-scrub-play" type="button" class="min-h-[48px] rounded-xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg text-sm sm:text-base font-extrabold shadow active:scale-95">Play</button>
+              <button id="btn-scrub-fwd1" type="button" class="min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">+1s</button>
+              <button id="btn-scrub-fwd5" type="button" class="min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">+5s</button>
+            </div>
+
+            <!-- Big Step 1 & Step 2 Capture Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 id="btn-set-start-now"
                 type="button"
-                class="flex items-center justify-center gap-2 px-3 py-3 min-h-[52px] rounded-xl bg-sanctuary-gold/15 hover:bg-sanctuary-gold/25 text-sanctuary-gold border-2 border-sanctuary-gold/45 font-extrabold text-sm sm:text-base active:scale-95 transition-transform"
+                class="flex flex-col items-center justify-center px-4 py-3 min-h-[62px] rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-2 border-emerald-400/50 active:scale-95 transition-transform"
               >
-                <span>Set Start to Now</span>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Step 1</span>
+                <span class="text-base sm:text-lg font-extrabold">&#9654; Start Clip Here</span>
               </button>
+
               <button
                 id="btn-set-end-now"
                 type="button"
-                class="flex items-center justify-center gap-2 px-3 py-3 min-h-[52px] rounded-xl bg-sanctuary-gold/15 hover:bg-sanctuary-gold/25 text-sanctuary-gold border-2 border-sanctuary-gold/45 font-extrabold text-sm sm:text-base active:scale-95 transition-transform"
+                class="flex flex-col items-center justify-center px-4 py-3 min-h-[62px] rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border-2 border-rose-400/50 active:scale-95 transition-transform"
               >
-                <span>Set End to Now</span>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-rose-300">Step 2</span>
+                <span class="text-base sm:text-lg font-extrabold">&#9632; End Clip Here</span>
               </button>
             </div>
           </div>
         </div>
 
         <!-- ================================================================= -->
-        <!-- EDIT MODE: NUDGE TRIMMER + TEST CLIP + MARK READY (LEFT COLUMN)   -->
+        <!-- EDIT MODE: FINE-TUNE START/END + TEST CLIP + DONE/NEXT            -->
         <!-- ================================================================= -->
-        <div id="edit-trimmer-panel" class="hidden mt-3 bg-sanctuary-surface rounded-2xl p-3.5 sm:p-4 border border-sanctuary-border space-y-3">
+        <div id="edit-trimmer-panel" class="mt-3 bg-sanctuary-surface rounded-2xl p-3.5 sm:p-4 border border-sanctuary-border space-y-3.5">
           <!-- Start Nudge Row -->
           <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <label for="input-start-time" class="text-xs sm:text-sm font-bold uppercase tracking-wider text-sanctuary-muted">
+            <div class="flex items-center justify-between gap-2">
+              <label for="input-start-time" class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-emerald-300">
                 Start Time
               </label>
-              <span class="text-xs text-sanctuary-muted">Tap to fine-tune</span>
+              <button id="btn-jump-start" type="button" class="text-xs font-bold text-sanctuary-gold hover:underline px-2 py-1">
+                Play from Start &rarr;
+              </button>
             </div>
             <div class="grid grid-cols-5 gap-2">
               <button data-nudge="start" data-delta="-5" type="button" class="nudge-btn min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">-5s</button>
               <button data-nudge="start" data-delta="-1" type="button" class="nudge-btn min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">-1s</button>
-              <input id="input-start-time" type="text" inputmode="numeric" aria-label="Start time M:SS" class="min-h-[48px] text-center rounded-xl bg-sanctuary-bg border-2 border-sanctuary-gold/50 text-sanctuary-cream font-mono font-bold text-base focus:outline-none focus:border-sanctuary-gold" value="0:00" />
+              <input id="input-start-time" type="text" inputmode="numeric" aria-label="Start time M:SS" class="min-h-[48px] text-center rounded-xl bg-sanctuary-bg border-2 border-emerald-400/50 text-sanctuary-cream font-mono font-bold text-base focus:outline-none focus:border-emerald-300" value="0:00" />
               <button data-nudge="start" data-delta="1" type="button" class="nudge-btn min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">+1s</button>
               <button data-nudge="start" data-delta="5" type="button" class="nudge-btn min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">+5s</button>
             </div>
@@ -385,49 +434,51 @@
 
           <!-- End Nudge Row -->
           <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <label for="input-end-time" class="text-xs sm:text-sm font-bold uppercase tracking-wider text-sanctuary-muted">
+            <div class="flex items-center justify-between gap-2">
+              <label for="input-end-time" class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-rose-300">
                 End Time
               </label>
-              <span id="edit-clip-length" class="text-xs font-semibold text-sanctuary-gold">Clip length: 0:55</span>
+              <button id="btn-check-ending" type="button" class="text-xs font-bold text-sanctuary-gold hover:underline px-2 py-1">
+                Check Last 5 Seconds &rarr;
+              </button>
             </div>
             <div class="grid grid-cols-5 gap-2">
               <button data-nudge="end" data-delta="-5" type="button" class="nudge-btn min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">-5s</button>
               <button data-nudge="end" data-delta="-1" type="button" class="nudge-btn min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">-1s</button>
-              <input id="input-end-time" type="text" inputmode="numeric" aria-label="End time M:SS" class="min-h-[48px] text-center rounded-xl bg-sanctuary-bg border-2 border-sanctuary-gold/50 text-sanctuary-cream font-mono font-bold text-base focus:outline-none focus:border-sanctuary-gold" value="0:55" />
+              <input id="input-end-time" type="text" inputmode="numeric" aria-label="End time M:SS" class="min-h-[48px] text-center rounded-xl bg-sanctuary-bg border-2 border-rose-400/50 text-sanctuary-cream font-mono font-bold text-base focus:outline-none focus:border-rose-300" value="0:55" />
               <button data-nudge="end" data-delta="1" type="button" class="nudge-btn min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">+1s</button>
               <button data-nudge="end" data-delta="5" type="button" class="nudge-btn min-h-[48px] rounded-xl bg-sanctuary-bg hover:bg-sanctuary-elevated border border-sanctuary-border text-sm sm:text-base font-bold active:scale-95">+5s</button>
             </div>
           </div>
 
-          <!-- Action Buttons: Test This Clip & Mark Ready -->
+          <!-- Step 3: Test My Clip & Mark Done -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             <button
               id="btn-test-clip"
               type="button"
-              class="flex items-center justify-center gap-2 px-4 py-3 min-h-[52px] rounded-xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg font-extrabold text-base shadow-md active:scale-95 transition-transform"
+              class="flex items-center justify-center gap-2 px-4 py-3.5 min-h-[56px] rounded-2xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg font-extrabold text-base shadow-md active:scale-95 transition-transform"
             >
               <svg class="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M8 5v14l11-7z"/>
               </svg>
-              <span>Test This Clip</span>
+              <span>Step 3: Test My Clip</span>
             </button>
 
             <button
               id="btn-toggle-ready"
               type="button"
-              class="flex items-center justify-center gap-2.5 px-4 py-3 min-h-[52px] rounded-xl border-2 font-extrabold text-base active:scale-95 transition-all"
+              class="flex items-center justify-center gap-2.5 px-4 py-3.5 min-h-[56px] rounded-2xl border-2 font-extrabold text-base active:scale-95 transition-all"
             >
               <span id="ready-check-box" class="w-5 h-5 rounded-md flex items-center justify-center border shrink-0"></span>
-              <span id="ready-btn-label">Mark Ready</span>
+              <span id="ready-btn-label">Mark Done &amp; Next</span>
             </button>
           </div>
         </div>
 
         <!-- ================================================================= -->
-        <!-- PRESENT MODE CONTROLS (DESIGNED FOR 80+ PRESENTER)                -->
+        <!-- PRESENT MODE CONTROLS (DESIGNED FOR MOM 80+)                      -->
         <!-- ================================================================= -->
-        <section id="view-present" class="mt-3.5 sm:mt-4 flex flex-col gap-3.5 sm:gap-4">
+        <section id="view-present" class="hidden mt-3.5 sm:mt-4 flex flex-col gap-3.5 sm:gap-4">
 
           <!-- Clip Progress Bar + 5x2 Mobile / 10x1 iPad & Desktop Hymn Row -->
           <div class="bg-sanctuary-surface rounded-2xl p-3.5 sm:p-4 border border-sanctuary-border">
@@ -519,89 +570,27 @@
 
       <!-- ================================================================= -->
       <!-- RIGHT COLUMN (EDIT & PICK MODE ONLY)                              -->
-      <!-- Swap Video + Notes + Independently Scrollable 10-Hymn List        -->
+      <!-- 10-Hymn Checklist on top (for easy kid picking) + Swap Video      -->
       <!-- ================================================================= -->
-      <aside id="edit-right-col" class="hidden flex-col gap-4 min-w-0 pb-6 ipad-l:pb-2 ipad-l:overflow-y-auto ipad-l:pr-1">
+      <aside id="edit-right-col" class="ipad-l:col-span-5 flex flex-col gap-4 min-w-0 pb-6">
 
-        <!-- Active Hymn Details: Swap Video + Live Search + Notes -->
-        <div class="bg-sanctuary-surface rounded-2xl p-4 border-2 border-sanctuary-gold/40 space-y-4 shrink-0">
-          <div class="flex items-start justify-between gap-2 pb-3 border-b border-sanctuary-border">
-            <div class="min-w-0">
-              <div id="edit-active-meta" class="text-xs font-bold uppercase tracking-wider text-sanctuary-gold">
-                Hymn 1 of 10 &bull; 1st verse only
-              </div>
-              <h2 id="edit-active-title" class="text-lg sm:text-xl font-extrabold text-sanctuary-cream leading-snug mt-0.5">
-                What a Friend We Have in Jesus
-              </h2>
-              <p id="edit-active-artist" class="text-sm sm:text-base text-sanctuary-muted font-medium">
-                Mahalia Jackson
-              </p>
-            </div>
-            <span id="edit-ready-pill" class="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-sanctuary-bg text-sanctuary-muted border border-sanctuary-border">
-              In Progress
-            </span>
-          </div>
-
-          <!-- Swap Video Box -->
-          <div class="space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label for="input-yt-url" class="text-sm font-bold text-sanctuary-cream">
-                Swap Video (YouTube Link or ID)
-              </label>
-              <a
-                id="btn-search-live"
-                href="#"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl bg-sanctuary-elevated hover:bg-sanctuary-border text-sanctuary-gold text-sm font-bold border border-sanctuary-gold/35 transition-colors"
-              >
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                <span>Search YouTube for Live Version</span>
-              </a>
-            </div>
-
-            <div class="flex gap-2">
-              <input
-                id="input-yt-url"
-                type="text"
-                placeholder="Paste YouTube URL or video ID..."
-                class="flex-1 min-w-0 px-3.5 py-3 min-h-[48px] rounded-xl bg-sanctuary-bg border border-sanctuary-border text-sanctuary-cream text-base font-mono focus:outline-none focus:border-sanctuary-gold"
-              />
-              <button
-                id="btn-load-video"
-                type="button"
-                class="px-5 py-3 min-h-[48px] rounded-xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg font-extrabold text-base shrink-0 active:scale-95 transition-transform"
-              >
-                Load
-              </button>
-            </div>
-          </div>
-
-          <!-- Collaborator Notes -->
-          <div>
-            <label for="input-collab-note" class="block text-sm font-bold text-sanctuary-cream mb-1.5">
-              Notes (Included in Shared Link)
-            </label>
-            <input
-              id="input-collab-note"
-              type="text"
-              placeholder="e.g., Dad: Found a better live version at the Ryman!"
-              class="w-full px-3.5 py-3 min-h-[48px] rounded-xl bg-sanctuary-bg border border-sanctuary-border text-sanctuary-cream text-base focus:outline-none focus:border-sanctuary-gold"
-            />
-          </div>
-        </div>
-
-        <!-- 10-Hymn Vertical List -->
-        <div class="bg-sanctuary-surface rounded-2xl p-3.5 sm:p-4 border border-sanctuary-border space-y-2.5">
+        <!-- 10-Hymn Checklist Card -->
+        <div class="bg-sanctuary-surface rounded-2xl p-3.5 sm:p-4 border border-sanctuary-border space-y-3">
           <div class="flex items-center justify-between px-1">
-            <h3 class="text-sm font-extrabold uppercase tracking-wider text-sanctuary-muted">
-              All 10 Hymns
-            </h3>
-            <span id="edit-ready-summary" class="text-sm font-bold text-emerald-300">
-              0 of 10 Ready
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-sanctuary-cream">
+                Pick a Hymn (1&ndash;10)
+              </h2>
+              <p class="text-xs text-sanctuary-muted">Tap any song to set its Start &amp; End times</p>
+            </div>
+            <span id="edit-ready-summary" class="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+              0 of 10 Done
             </span>
+          </div>
+
+          <!-- Mini Progress Bar -->
+          <div class="w-full h-2.5 bg-sanctuary-bg rounded-full overflow-hidden border border-sanctuary-border/60">
+            <div id="edit-done-progress" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
           </div>
 
           <div id="edit-hymn-list" class="space-y-2">
@@ -609,13 +598,96 @@
           </div>
         </div>
 
-        <!-- Presentation Settings Card -->
-        <div class="bg-sanctuary-surface rounded-2xl p-4 border border-sanctuary-border space-y-4 shrink-0">
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-sanctuary-muted">
-            Presentation Settings (For Mom)
-          </h3>
+        <!-- Swap Video & Notes (Neatly Collapsible so the screen stays calm for kids) -->
+        <details id="swap-video-details" class="bg-sanctuary-surface rounded-2xl p-4 border border-sanctuary-border group">
+          <summary class="cursor-pointer list-none flex items-center justify-between gap-2 select-none min-h-[36px]">
+            <div>
+              <div class="text-sm sm:text-base font-extrabold text-sanctuary-cream">
+                Swap Video or Add Note
+              </div>
+              <div id="edit-active-summary" class="text-xs text-sanctuary-muted mt-0.5">
+                Hymn 1: What a Friend We Have in Jesus
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-sanctuary-elevated text-xs font-bold text-sanctuary-gold border border-sanctuary-gold/30 group-open:hidden">
+              Open
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-sanctuary-elevated text-xs font-bold text-sanctuary-muted border border-sanctuary-border hidden group-open:inline">
+              Hide
+            </span>
+          </summary>
 
-          <div class="space-y-3">
+          <div class="mt-4 pt-3.5 border-t border-sanctuary-border space-y-4">
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="input-yt-url" class="text-sm font-bold text-sanctuary-cream">
+                  YouTube Link or Video ID
+                </label>
+                <a
+                  id="btn-search-live"
+                  href="#"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl bg-sanctuary-elevated hover:bg-sanctuary-border text-sanctuary-gold text-xs sm:text-sm font-bold border border-sanctuary-gold/35 transition-colors"
+                >
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                  <span>Search Live on YouTube</span>
+                </a>
+              </div>
+
+              <div class="flex gap-2">
+                <input
+                  id="input-yt-url"
+                  type="text"
+                  placeholder="Paste YouTube URL or video ID..."
+                  class="flex-1 min-w-0 px-3.5 py-3 min-h-[48px] rounded-xl bg-sanctuary-bg border border-sanctuary-border text-sanctuary-cream text-base font-mono focus:outline-none focus:border-sanctuary-gold"
+                />
+                <button
+                  id="btn-load-video"
+                  type="button"
+                  class="px-5 py-3 min-h-[48px] rounded-xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg font-extrabold text-base shrink-0 active:scale-95 transition-transform"
+                >
+                  Load
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label for="input-collab-note" class="block text-sm font-bold text-sanctuary-cream mb-1.5">
+                Note (Saved in Shared Link)
+              </label>
+              <input
+                id="input-collab-note"
+                type="text"
+                placeholder="e.g., Live version at the Ryman!"
+                class="w-full px-3.5 py-3 min-h-[48px] rounded-xl bg-sanctuary-bg border border-sanctuary-border text-sanctuary-cream text-base focus:outline-none focus:border-sanctuary-gold"
+              />
+            </div>
+          </div>
+        </details>
+
+        <!-- Presentation Settings Card (For Mom) -->
+        <details class="bg-sanctuary-surface rounded-2xl p-4 border border-sanctuary-border group">
+          <summary class="cursor-pointer list-none flex items-center justify-between gap-2 select-none min-h-[36px]">
+            <div>
+              <div class="text-sm sm:text-base font-extrabold text-sanctuary-cream">
+                Presentation Settings (For Grandma)
+              </div>
+              <div id="settings-summary-text" class="text-xs text-sanctuary-muted mt-0.5">
+                Auto-Advance &bull; 3s Title Cards
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-sanctuary-elevated text-xs font-bold text-sanctuary-gold border border-sanctuary-gold/30 group-open:hidden">
+              Open
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-sanctuary-elevated text-xs font-bold text-sanctuary-muted border border-sanctuary-border hidden group-open:inline">
+              Hide
+            </span>
+          </summary>
+
+          <div class="mt-4 pt-3.5 border-t border-sanctuary-border space-y-3">
             <div>
               <div class="text-sm font-bold text-sanctuary-cream mb-2">Between Hymns</div>
               <div class="grid grid-cols-2 gap-2">
@@ -637,20 +709,40 @@
               </div>
             </div>
           </div>
-        </div>
+        </details>
       </aside>
     </div>
   </div>
 
   <!-- ===================================================================== -->
-  <!-- STANDALONE "SEND CHANGES BACK / SHARE" & HOSTING MODAL                -->
+  <!-- PRESENT MODE: HYMN LIST MODAL                                         -->
+  <!-- ===================================================================== -->
+  <div id="modal-hymn-list" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+    <div class="bg-sanctuary-surface border-2 border-sanctuary-border rounded-3xl w-full max-w-xl max-h-[88dvh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-sanctuary-border">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-sanctuary-cream">Jump to Any Hymn</h2>
+          <p class="text-sm text-sanctuary-muted">Tap a hymn to play it right away</p>
+        </div>
+        <button id="btn-close-list" type="button" class="px-4 py-2 min-h-[48px] rounded-xl bg-sanctuary-elevated hover:bg-sanctuary-border text-sanctuary-cream font-bold text-sm">
+          Close
+        </button>
+      </div>
+      <div id="modal-list-body" class="p-4 overflow-y-auto space-y-2.5">
+        <!-- Populated by JavaScript -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SHARE & EXPORT MODAL                                                  -->
   <!-- ===================================================================== -->
   <div id="modal-share" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
     <div class="bg-sanctuary-surface border-2 border-sanctuary-border rounded-3xl w-full max-w-xl max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden">
       <div class="flex items-center justify-between px-5 py-4 border-b border-sanctuary-border">
         <div>
-          <h2 class="text-xl sm:text-2xl font-extrabold text-sanctuary-cream">Send Changes / Share</h2>
-          <p class="text-sm text-sanctuary-muted">Share your edits via link or export for free HTTPS hosting</p>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-sanctuary-cream">Share Presentation</h2>
+          <p class="text-sm text-sanctuary-muted">Send your clip times by link or export a standalone file</p>
         </div>
         <button id="btn-close-share" type="button" class="px-4 py-2 min-h-[48px] rounded-xl bg-sanctuary-elevated hover:bg-sanctuary-border text-sanctuary-cream font-bold text-sm">
           Done
@@ -658,29 +750,21 @@
       </div>
 
       <div class="p-5 overflow-y-auto space-y-5">
-        <!-- CASE A: Sandboxed Gemini App / file:// Hosting Instructions -->
-        <div id="share-sandbox-panel" class="hidden bg-sanctuary-gold/10 border-2 border-sanctuary-gold/45 rounded-2xl p-4 space-y-3">
-          <div class="flex items-center gap-2 text-sanctuary-gold font-extrabold text-base">
-            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span>Why YouTube Is Blocked Here (Easy 1-Minute Fix)</span>
+        <!-- CASE A: Sandboxed / file:// Notice -->
+        <div id="share-sandbox-panel" class="hidden bg-sanctuary-gold/10 border-2 border-sanctuary-gold/45 rounded-2xl p-4 space-y-2.5">
+          <div class="text-sanctuary-gold font-extrabold text-base">
+            Running from a Local File
           </div>
-          <p class="text-sm sm:text-base text-sanctuary-cream leading-relaxed">
-            YouTube blocks embedded video inside the Gemini app and local <code class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-xs">file://</code> pages. Host this single file on a real <code class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-xs">https://</code> link in 30 seconds:
+          <p class="text-sm text-sanctuary-cream leading-relaxed">
+            YouTube blocks videos opened via <code class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-xs">file://</code>. Use the hosted GitHub Pages link or download <code class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-xs">index.html</code> below.
           </p>
-          <ol class="space-y-2 text-sm sm:text-base text-sanctuary-cream list-decimal list-inside">
-            <li>Tap <strong class="text-sanctuary-gold">Download index.html</strong> below (put it in an empty folder).</li>
-            <li>Open <strong class="text-sanctuary-gold">app.netlify.com/drop</strong> (or GitHub Pages) and drag that folder onto the page.</li>
-            <li>Text the resulting <code class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-xs">https://...</code> link to Dad to open in <strong>iPad Safari</strong>—YouTube will play cleanly, and he can tap <strong>Send Changes / Share</strong> to text his edits right back!</li>
-          </ol>
         </div>
 
-        <!-- CASE B: Hosted HTTPS Share Sheet & Copyable URL-Hash Link -->
+        <!-- CASE B: Hosted Share Link -->
         <div id="share-public-panel" class="hidden bg-sanctuary-bg border border-sanctuary-border rounded-2xl p-4 space-y-3">
           <div class="text-base font-bold text-sanctuary-cream">Send Your Updated Playlist Link</div>
           <p class="text-sm text-sanctuary-muted">
-            All of your video picks, verse timestamps, notes, and Ready checkmarks are packed right into this link—no account needed.
+            All 10 video picks, start/end times, notes, and Done checkmarks are saved right inside this link.
           </p>
           <button
             id="btn-native-share"
@@ -690,7 +774,7 @@
             <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
-            <span>Send Changes Back / Text Link</span>
+            <span>Text / Share Link</span>
           </button>
           <div class="flex flex-col sm:flex-row gap-2">
             <input
@@ -709,11 +793,11 @@
           </div>
         </div>
 
-        <!-- Download Self-Contained index.html (Ready for Netlify Drop / GitHub Pages) -->
+        <!-- Download Self-Contained index.html -->
         <div class="bg-sanctuary-bg border border-sanctuary-border rounded-2xl p-4 space-y-2.5">
           <div class="text-base font-bold text-sanctuary-cream">Download Ready-to-Host index.html</div>
           <p class="text-sm text-sanctuary-muted">
-            Exports a single <code class="font-mono text-xs text-sanctuary-cream">index.html</code> file with all 10 current videos, timestamps, notes, and settings baked in—ready for Netlify Drop or GitHub Pages.
+            Saves a single <code class="font-mono text-xs text-sanctuary-cream">index.html</code> file with all 10 current videos and timestamps baked in.
           </p>
           <button
             id="btn-download-html"
@@ -727,15 +811,12 @@
           </button>
         </div>
 
-        <!-- Copy / Import Settings Fallback -->
+        <!-- Copy / Import Settings Backup -->
         <details class="bg-sanctuary-bg border border-sanctuary-border rounded-2xl p-4">
           <summary class="cursor-pointer font-bold text-base text-sanctuary-cream select-none py-1">
             Backup: Copy or Import Settings Text
           </summary>
           <div class="mt-3 space-y-3">
-            <p class="text-sm text-sanctuary-muted">
-              Transfer your timestamps manually by copying the settings text below and pasting it on another device.
-            </p>
             <button
               id="btn-copy-json"
               type="button"
@@ -763,22 +844,32 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- STANDALONE APPLICATION LOGIC (LOCALSTORAGE + URL-HASH SHARING)        -->
+  <!-- FLOATING TOAST NOTICE                                                 -->
+  <!-- ===================================================================== -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-sanctuary-elevated text-sanctuary-cream border-2 border-sanctuary-gold/60 shadow-2xl font-bold text-sm sm:text-base opacity-0 translate-y-2 transition-all duration-200 max-w-[92vw] text-center"
+  ></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
   <!-- ===================================================================== -->
   <script>
-    // Capture pristine HTML immediately for standalone index.html export
+    // Capture pristine HTML BEFORE YouTube creates an iframe inside #yt-player-host
     const PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
     const STORAGE_KEY = 'church_hymn_montage_v1';
 
-    // Pre-loaded 10 hymns (exact order, artists, titles, verse notes, and default video IDs)
+    // Pre-loaded 10 hymns (exact order, artists, titles, verse rules, and default video IDs)
     const BAKED_DATA = /*__BAKED_DATA_START__*/{
       "settings": {
         "autoAdvance": true,
         "titleCardSeconds": 3
       },
       "hymns": [
-        { "artist": "Mahalia Jackson", "title": "What a Friend We Have in Jesus", "section": "1st verse only", "videoId": "KM2kbogwgBM", "startSec": 0, "endSec": 55, "note": "", "ready": false },
-        { "artist": "Reba McEntire", "title": "Jesus Loves Me", "section": "1st verse only, not chorus", "videoId": "cU-kvd6bHz4", "startSec": 0, "endSec": 45, "note": "", "ready": false },
+        { "artist": "Mahalia Jackson", "title": "What a Friend We Have in Jesus", "section": "1st verse ONLY (no chorus)", "videoId": "KM2kbogwgBM", "startSec": 0, "endSec": 55, "note": "", "ready": false },
+        { "artist": "Reba McEntire", "title": "Jesus Loves Me", "section": "1st verse ONLY (no chorus)", "videoId": "cU-kvd6bHz4", "startSec": 0, "endSec": 45, "note": "", "ready": false },
         { "artist": "Elvis Presley", "title": "Precious Lord, Take My Hand", "section": "1st verse", "videoId": "d58bZ4kSPDs", "startSec": 0, "endSec": 55, "note": "", "ready": false },
         { "artist": "Ella Fitzgerald", "title": "In the Garden", "section": "1st verse + chorus", "videoId": "my4NTwwtBes", "startSec": 0, "endSec": 65, "note": "", "ready": false },
         { "artist": "Carrie Underwood", "title": "Blessed Assurance", "section": "1st verse + chorus", "videoId": "fr2xiJQHDJw", "startSec": 0, "endSec": 70, "note": "", "ready": false },
@@ -791,17 +882,19 @@
     }/*__BAKED_DATA_END__*/;
 
     // =======================================================================
-    // STATE
+    // STATE (Defaults to Edit & Pick so picking start/end times is immediate)
     // =======================================================================
     let state = JSON.parse(JSON.stringify(BAKED_DATA));
     let currentIndex = 0;
-    let mode = 'present'; // 'present' | 'edit'
-    let overlayState = 'welcome'; // 'none' | 'welcome' | 'titleCard' | 'pausedBetween' | 'end' | 'error'
+    let mode = 'edit'; // 'edit' | 'present'
+    let overlayState = 'none'; // 'none' | 'welcome' | 'titleCard' | 'pausedBetween' | 'end' | 'error'
 
     let hasStarted = false;
     let isPlaying = false;
     let isTestingClip = false;
+    let videoDuration = 0;
 
+    let ytApiPromise = null;
     let ytPlayer = null;
     let ytReady = false;
     let pendingAction = null;
@@ -810,7 +903,6 @@
     let titleCardTimer = null;
     let toastTimer = null;
     let noteSaveTimer = null;
-    let ytLoadTimeout = null;
 
     // =======================================================================
     // DOM REFERENCES
@@ -821,6 +913,8 @@
       btnDismissFileBanner: document.getElementById('btn-dismiss-file-banner'),
 
       appShell: document.getElementById('app-shell'),
+      allDoneBanner: document.getElementById('all-done-banner'),
+      btnBannerPresent: document.getElementById('btn-banner-present'),
       workspaceGrid: document.getElementById('workspace-grid'),
       primaryCol: document.getElementById('primary-col'),
       presentHeader: document.getElementById('present-header'),
@@ -838,7 +932,7 @@
       headerTitle: document.getElementById('header-hymn-title'),
       headerArtist: document.getElementById('header-hymn-artist'),
 
-      ytIframe: document.getElementById('yt-iframe'),
+      ytPlayerHost: document.getElementById('yt-player-host'),
       overlays: {
         welcome: document.getElementById('overlay-welcome'),
         titleCard: document.getElementById('overlay-titleCard'),
@@ -867,6 +961,7 @@
 
       errorTitle: document.getElementById('error-title'),
       errorDesc: document.getElementById('error-desc'),
+      btnErrorRetry: document.getElementById('btn-error-retry'),
       btnErrorYt: document.getElementById('btn-error-yt'),
       btnErrorNext: document.getElementById('btn-error-next'),
 
@@ -889,14 +984,22 @@
       editCaptureBar: document.getElementById('edit-capture-bar'),
       editTrimmerPanel: document.getElementById('edit-trimmer-panel'),
       editLiveTime: document.getElementById('edit-live-time'),
-      btnScrubBack: document.getElementById('btn-scrub-back'),
+      editVideoDuration: document.getElementById('edit-video-duration'),
+      editClipLength: document.getElementById('edit-clip-length'),
+      clipTimeline: document.getElementById('clip-timeline'),
+      timelineClipRange: document.getElementById('timeline-clip-range'),
+      timelinePlayhead: document.getElementById('timeline-playhead'),
+      btnScrubBack5: document.getElementById('btn-scrub-back5'),
+      btnScrubBack1: document.getElementById('btn-scrub-back1'),
       btnScrubPlay: document.getElementById('btn-scrub-play'),
-      btnScrubFwd: document.getElementById('btn-scrub-fwd'),
+      btnScrubFwd1: document.getElementById('btn-scrub-fwd1'),
+      btnScrubFwd5: document.getElementById('btn-scrub-fwd5'),
       btnSetStartNow: document.getElementById('btn-set-start-now'),
       btnSetEndNow: document.getElementById('btn-set-end-now'),
+      btnJumpStart: document.getElementById('btn-jump-start'),
+      btnCheckEnding: document.getElementById('btn-check-ending'),
       inputStartTime: document.getElementById('input-start-time'),
       inputEndTime: document.getElementById('input-end-time'),
-      editClipLength: document.getElementById('edit-clip-length'),
       btnTestClip: document.getElementById('btn-test-clip'),
       btnToggleReady: document.getElementById('btn-toggle-ready'),
       readyCheckBox: document.getElementById('ready-check-box'),
@@ -904,16 +1007,15 @@
 
       // Edit Mode (Right Column)
       editRightCol: document.getElementById('edit-right-col'),
-      editActiveMeta: document.getElementById('edit-active-meta'),
-      editActiveTitle: document.getElementById('edit-active-title'),
-      editActiveArtist: document.getElementById('edit-active-artist'),
-      editReadyPill: document.getElementById('edit-ready-pill'),
+      editReadySummary: document.getElementById('edit-ready-summary'),
+      editDoneProgress: document.getElementById('edit-done-progress'),
+      editHymnList: document.getElementById('edit-hymn-list'),
+      editActiveSummary: document.getElementById('edit-active-summary'),
       btnSearchLive: document.getElementById('btn-search-live'),
       inputYtUrl: document.getElementById('input-yt-url'),
       btnLoadVideo: document.getElementById('btn-load-video'),
       inputCollabNote: document.getElementById('input-collab-note'),
-      editReadySummary: document.getElementById('edit-ready-summary'),
-      editHymnList: document.getElementById('edit-hymn-list'),
+      settingsSummaryText: document.getElementById('settings-summary-text'),
       btnSetAuto: document.getElementById('btn-set-auto'),
       btnSetPause: document.getElementById('btn-set-pause'),
 
@@ -930,7 +1032,7 @@
       inputImportJson: document.getElementById('input-import-json'),
       btnImportJson: document.getElementById('btn-import-json'),
 
-      // Hymn List Modal
+      // Hymn List Modal & Toast
       modalList: document.getElementById('modal-hymn-list'),
       modalListBody: document.getElementById('modal-list-body'),
       btnCloseList: document.getElementById('btn-close-list'),
@@ -963,7 +1065,7 @@
       if (!str) return '';
       if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
       const patterns = [
-        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/|youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/,
+        /(?:youtube(?:-nocookie)?\.com\/watch\?v=|youtu\.be\/|youtube(?:-nocookie)?\.com\/embed\/|youtube(?:-nocookie)?\.com\/shorts\/|youtube(?:-nocookie)?\.com\/live\/)([a-zA-Z0-9_-]{11})/,
         /[?&]v=([a-zA-Z0-9_-]{11})/
       ];
       for (const rx of patterns) {
@@ -991,7 +1093,19 @@
       return false;
     }
 
-    // UTF-8 safe Base64URL encoding for compact #hymns=... URL hashes
+    function showToast(msg) {
+      if (!el.toast) return;
+      el.toast.textContent = msg;
+      el.toast.classList.remove('opacity-0', 'translate-y-2');
+      el.toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.remove('opacity-100', 'translate-y-0');
+        el.toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2600);
+    }
+
+    // UTF-8 safe Base64URL encoding for #hymns=... URL hashes
     function toBase64Url(str) {
       const bytes = new TextEncoder().encode(str);
       let bin = '';
@@ -1053,6 +1167,17 @@
     }
 
     function copyTextToClipboard(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast(successMsg),
+          () => fallbackCopy(text, successMsg)
+        );
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
@@ -1078,7 +1203,7 @@
       );
     }
 
-    // Strict mutually exclusive overlay controller — guarantees ZERO overlapping overlays
+    // Strict mutually exclusive overlay controller
     function setOverlay(nextState) {
       overlayState = nextState;
       Object.keys(el.overlays).forEach(key => {
@@ -1090,7 +1215,6 @@
       });
     }
 
-    // Normalize incoming data from cloud or import (supports both startSec/endSec and legacy start/end)
     function normalizeState(raw) {
       if (!raw || !Array.isArray(raw.hymns) || raw.hymns.length !== 10) return null;
       return {
@@ -1120,7 +1244,6 @@
     // STANDALONE PERSISTENCE (LOCALSTORAGE + URL HASH)
     // =======================================================================
     function loadInitialState() {
-      // 1. Highest priority: shared #hymns=... URL hash
       const fromHash = decodeStateFromHash(window.location.hash);
       if (fromHash) {
         state = fromHash;
@@ -1130,7 +1253,6 @@
         return;
       }
 
-      // 2. Fallback: saved edits in localStorage
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
@@ -1143,9 +1265,8 @@
         }
       } catch (e) {}
 
-      // 3. Default: BAKED_DATA embedded in index.html
       state = JSON.parse(JSON.stringify(BAKED_DATA));
-      setSyncStatus('synced', 'Ready');
+      setSyncStatus('synced', 'Saved');
     }
 
     function saveState(showNotice = false) {
@@ -1153,7 +1274,6 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
 
-      // Keep address bar hash updated on standard HTTPS hosts so even Safari's Share button carries edits
       if (!isSandboxedPreview()) {
         try {
           window.history.replaceState(null, '', '#hymns=' + encodeStateToHash(state));
@@ -1161,7 +1281,7 @@
       }
 
       setSyncStatus('synced', 'Saved');
-      if (showNotice) showToast('Saved! Tap Send Changes / Share to send to Dad.');
+      if (showNotice) showToast('Saved! Tap Share to send your link.');
     }
 
     window.addEventListener('hashchange', () => {
@@ -1177,28 +1297,67 @@
     });
 
     // =======================================================================
-    // YOUTUBE IFRAME API (IPAD SAFARI & ERROR 153 RELIABILITY)
+    // YOUTUBE IFRAME API (CLEAN DYNAMIC MOUNT — SEVENTIES-STAGE METHOD)
     // =======================================================================
-    function setupInitialIframeSrc() {
-      const first = state.hymns[0];
-      el.ytIframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-      let src = `https://www.youtube.com/embed/${encodeURIComponent(first.videoId)}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1`;
-      if (window.location.origin && window.location.origin.startsWith('http')) {
-        src += `&origin=${encodeURIComponent(window.location.origin)}`;
-      }
-      el.ytIframe.src = src;
+    function loadYTApi() {
+      if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+      if (ytApiPromise) return ytApiPromise;
+      ytApiPromise = new Promise((resolve, reject) => {
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          if (typeof prev === 'function') prev();
+          resolve(window.YT);
+        };
+        const script = document.createElement('script');
+        script.src = 'https://www.youtube.com/iframe_api';
+        script.onerror = () => {
+          ytApiPromise = null;
+          reject(new Error('Could not reach YouTube. Check your internet connection.'));
+        };
+        document.head.appendChild(script);
+      });
+      return ytApiPromise;
     }
 
-    window.onYouTubeIframeAPIReady = function () {
+    async function mountYouTubePlayer(videoId, startSec = 0, autoplay = false) {
+      ytReady = false;
+      isPlaying = false;
+      videoDuration = 0;
+
+      let YT;
+      try {
+        YT = await loadYTApi();
+      } catch (err) {
+        onPlayerError({ data: 'offline' });
+        return;
+      }
+
+      if (ytPlayer) {
+        try { ytPlayer.destroy(); } catch (e) {}
+        ytPlayer = null;
+      }
+
+      el.ytPlayerHost.innerHTML = '';
+      const holder = document.createElement('div');
+      el.ytPlayerHost.appendChild(holder);
+
       const playerVars = {
-        playsinline: 1,
+        start: Math.max(0, Math.floor(Number(startSec) || 0)),
+        autoplay: autoplay ? 1 : 0,
         rel: 0,
-        modestbranding: 1
+        playsinline: 1,
+        modestbranding: 1,
+        iv_load_policy: 3,
+        enablejsapi: 1
       };
       if (window.location.origin && window.location.origin.startsWith('http')) {
         playerVars.origin = window.location.origin;
       }
-      ytPlayer = new YT.Player('yt-iframe', {
+
+      ytPlayer = new YT.Player(holder, {
+        videoId: videoId,
+        width: '100%',
+        height: '100%',
         playerVars: playerVars,
         events: {
           onReady: onPlayerReady,
@@ -1206,33 +1365,18 @@
           onError: onPlayerError
         }
       });
-    };
-
-    function loadYouTubeApiScript() {
-      setupInitialIframeSrc();
-      const script = document.createElement('script');
-      script.src = 'https://www.youtube.com/iframe_api';
-      document.head.appendChild(script);
-
-      // Detect if YouTube fails to initialize (e.g., restricted app viewer or offline)
-      clearTimeout(ytLoadTimeout);
-      ytLoadTimeout = setTimeout(() => {
-        if (!ytReady && (hasStarted || mode === 'edit')) {
-          onPlayerError({ data: 'timeout' });
-        }
-      }, 7000);
     }
 
     function onPlayerReady() {
       ytReady = true;
-      clearTimeout(ytLoadTimeout);
-      // Ensure referrerpolicy remains set on the iframe element
       try {
         const iframe = ytPlayer.getIframe?.();
         if (iframe) iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
       } catch (e) {}
 
+      updateDurationFromPlayer();
       startPolling();
+
       if (pendingAction) {
         const fn = pendingAction;
         pendingAction = null;
@@ -1240,30 +1384,44 @@
       }
     }
 
+    function updateDurationFromPlayer() {
+      if (!ytReady || !ytPlayer || typeof ytPlayer.getDuration !== 'function') return;
+      const d = Number(ytPlayer.getDuration()) || 0;
+      if (d > 0) {
+        videoDuration = d;
+        el.editVideoDuration.textContent = '/ ' + formatTime(d);
+        updateTimelineVisuals(ytPlayer.getCurrentTime?.() || 0);
+      } else {
+        el.editVideoDuration.textContent = '/ --:--';
+      }
+    }
+
     function onPlayerStateChange(event) {
+      updateDurationFromPlayer();
+
       if (event.data === YT.PlayerState.PLAYING) {
         isPlaying = true;
         if (overlayState === 'error' || overlayState === 'welcome') {
           setOverlay('none');
         }
         el.presentStatus.textContent = (mode === 'edit' && !isTestingClip)
-          ? 'Playing full video (trimming)'
-          : 'Now Playing';
-        updatePrimaryPlayButton();
+          ? 'Playing full video'
+          : (isTestingClip ? 'Testing your clip...' : 'Now Playing');
+        updatePlayButtons();
       } else if (event.data === YT.PlayerState.PAUSED) {
         isPlaying = false;
         if (overlayState === 'none') {
           el.presentStatus.textContent = 'Paused';
         }
-        updatePrimaryPlayButton();
+        updatePlayButtons();
       } else if (event.data === YT.PlayerState.ENDED) {
         isPlaying = false;
-        updatePrimaryPlayButton();
+        updatePlayButtons();
         if (mode === 'present' && hasStarted && overlayState === 'none') {
           handleClipComplete();
         } else if (isTestingClip) {
           isTestingClip = false;
-          showToast('Clip preview finished');
+          showToast('Clip test finished!');
         }
       }
     }
@@ -1276,26 +1434,321 @@
       const code = event.data;
       const restrictedEnv = isSandboxedPreview();
 
-      if (code === 153 || code === 'timeout' || restrictedEnv) {
-        el.errorTitle.textContent = restrictedEnv
-          ? 'Video Blocked in This App Viewer'
-          : 'Video Blocked Here (Error 153)';
-        el.errorDesc.textContent = restrictedEnv
-          ? 'YouTube blocks embedded videos inside the Gemini app and local files. Open the hosted HTTPS link in Safari (tap Send Changes / Share for the 1-minute hosting guide), or tap Open on YouTube below.'
-          : 'Open this hosted HTTPS link directly in Safari/Chrome, or swap in a different YouTube video in Edit & Pick mode.';
+      if (code === 'offline') {
+        el.errorTitle.textContent = 'Cannot Reach YouTube';
+        el.errorDesc.textContent = 'Check your internet connection and tap Try Again.';
+      } else if (code === 153 || restrictedEnv) {
+        el.errorTitle.textContent = 'YouTube Blocked Local File (Error 153)';
+        el.errorDesc.textContent = 'Open this page from https://mhrtly.github.io/hymn-stitcher/ or http://localhost:8000 instead of double-clicking the file.';
       } else if (code === 101 || code === 150) {
-        el.errorTitle.textContent = 'Embedding Disabled by Owner';
-        el.errorDesc.textContent = 'This video’s uploader disabled embedded playback. Open it on YouTube or pick a live version in Edit & Pick mode.';
+        el.errorTitle.textContent = 'Video Owner Blocked Embedding';
+        el.errorDesc.textContent = 'This YouTube upload cannot play inside other websites. Open "Swap Video" to pick another live version of this hymn.';
+      } else if (code === 100) {
+        el.errorTitle.textContent = 'Video Not Found';
+        el.errorDesc.textContent = 'This YouTube video was removed or made private. Open "Swap Video" to pick a different link.';
       } else {
-        el.errorTitle.textContent = 'Video Unavailable';
-        el.errorDesc.textContent = 'This video could not be played here. Open it on YouTube or swap the link in Edit & Pick mode.';
+        el.errorTitle.textContent = 'Video Could Not Play (Code ' + code + ')';
+        el.errorDesc.textContent = 'Try again, open it on YouTube, or swap in a different video link.';
       }
 
       el.btnErrorYt.href = `https://www.youtube.com/watch?v=${encodeURIComponent(hymn.videoId)}&t=${Math.floor(hymn.startSec)}s`;
       el.btnErrorNext.disabled = currentIndex >= state.hymns.length - 1;
       setOverlay('error');
       el.presentStatus.textContent = 'Playback notice';
-      updatePrimaryPlayButton();
+      updatePlayButtons();
+    }
+
+    // =======================================================================
+    // MODE SWITCHING & COMPLETE UI RENDERING
+    // =======================================================================
+    function setMode(nextMode) {
+      if (nextMode !== 'edit' && nextMode !== 'present') return;
+      mode = nextMode;
+      isTestingClip = false;
+      clearTitleCardTimer();
+
+      const isEdit = (mode === 'edit');
+
+      // Update top segmented tabs
+      el.tabEdit.setAttribute('aria-selected', String(isEdit));
+      el.tabPresent.setAttribute('aria-selected', String(!isEdit));
+
+      const activeTabCls = 'px-4 sm:px-5 py-2 min-h-[44px] rounded-xl text-sm font-bold transition-all bg-sanctuary-gold text-sanctuary-bg shadow-sm';
+      const inactiveTabCls = 'px-4 sm:px-5 py-2 min-h-[44px] rounded-xl text-sm font-bold transition-all text-sanctuary-muted hover:text-sanctuary-cream';
+      el.tabEdit.className = isEdit ? activeTabCls : inactiveTabCls;
+      el.tabPresent.className = !isEdit ? activeTabCls : inactiveTabCls;
+
+      // Layout width & columns
+      if (isEdit) {
+        el.appShell.classList.remove('max-w-4xl');
+        el.appShell.classList.add('max-w-6xl');
+        el.workspaceGrid.classList.add('ipad-l:grid-cols-12');
+        el.primaryCol.classList.add('ipad-l:col-span-7');
+
+        el.editCaptureBar.classList.remove('hidden');
+        el.editTrimmerPanel.classList.remove('hidden');
+        el.editRightCol.classList.remove('hidden');
+        el.viewPresent.classList.add('hidden');
+
+        // Hide presentation overlays so the player is directly usable in Edit mode
+        if (overlayState !== 'error') {
+          setOverlay('none');
+        }
+      } else {
+        el.appShell.classList.remove('max-w-6xl');
+        el.appShell.classList.add('max-w-4xl');
+        el.workspaceGrid.classList.remove('ipad-l:grid-cols-12');
+        el.primaryCol.classList.remove('ipad-l:col-span-7');
+
+        el.editCaptureBar.classList.add('hidden');
+        el.editTrimmerPanel.classList.add('hidden');
+        el.editRightCol.classList.add('hidden');
+        el.viewPresent.classList.remove('hidden');
+
+        // Pause playback when entering Present mode if user wasn't already presenting
+        if (!hasStarted) {
+          try { if (ytReady && ytPlayer) ytPlayer.pauseVideo(); } catch (e) {}
+          setOverlay('welcome');
+        }
+      }
+
+      renderAll();
+    }
+
+    function updatePlayButtons() {
+      // Edit mode Play / Pause button
+      el.btnScrubPlay.textContent = isPlaying ? 'Pause' : 'Play';
+
+      // Present mode extra-large primary button
+      const playSvg = '<svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+      const pauseSvg = '<svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+
+      if (!hasStarted || overlayState === 'welcome') {
+        el.primaryPlayIcon.innerHTML = playSvg;
+        el.primaryPlayLabel.textContent = 'Start Presentation';
+      } else if (overlayState === 'end') {
+        el.primaryPlayIcon.innerHTML = playSvg;
+        el.primaryPlayLabel.textContent = 'Play Again from Hymn 1';
+      } else if (overlayState === 'pausedBetween') {
+        el.primaryPlayIcon.innerHTML = playSvg;
+        el.primaryPlayLabel.textContent = `Play Hymn ${currentIndex + 2}`;
+      } else if (overlayState === 'titleCard') {
+        el.primaryPlayIcon.innerHTML = playSvg;
+        el.primaryPlayLabel.textContent = 'Skip Title Card & Play';
+      } else if (isPlaying) {
+        el.primaryPlayIcon.innerHTML = pauseSvg;
+        el.primaryPlayLabel.textContent = 'Pause';
+      } else {
+        el.primaryPlayIcon.innerHTML = playSvg;
+        el.primaryPlayLabel.textContent = 'Resume';
+      }
+    }
+
+    function updateTimelineVisuals(nowSec = 0) {
+      const hymn = state.hymns[currentIndex];
+      const total = Math.max(videoDuration, hymn.endSec + 15, 60);
+      const startPct = Math.min(100, Math.max(0, (hymn.startSec / total) * 100));
+      const endPct = Math.min(100, Math.max(startPct + 1, (hymn.endSec / total) * 100));
+      const nowPct = Math.min(100, Math.max(0, (nowSec / total) * 100));
+
+      el.timelineClipRange.style.left = startPct + '%';
+      el.timelineClipRange.style.width = Math.max(1.5, endPct - startPct) + '%';
+      el.timelinePlayhead.style.left = nowPct + '%';
+    }
+
+    function renderHeader() {
+      const hymn = state.hymns[currentIndex];
+      el.headerCounter.textContent = `Hymn ${currentIndex + 1} of ${state.hymns.length}`;
+      el.headerSection.textContent = `Goal: ${hymn.section}`;
+      el.headerTitle.textContent = hymn.title;
+      el.headerArtist.textContent = hymn.artist;
+      el.headerReady.classList.toggle('hidden', !hymn.ready);
+
+      // Keep welcome overlay text in sync
+      el.welcomeTitle.textContent = hymn.title;
+      el.welcomeSubtitle.textContent = `${hymn.artist} • ${hymn.section}`;
+    }
+
+    function renderTrimmer() {
+      const hymn = state.hymns[currentIndex];
+      const clipLen = Math.max(1, hymn.endSec - hymn.startSec);
+
+      if (document.activeElement !== el.inputStartTime) {
+        el.inputStartTime.value = formatTime(hymn.startSec);
+      }
+      if (document.activeElement !== el.inputEndTime) {
+        el.inputEndTime.value = formatTime(hymn.endSec);
+      }
+      el.editClipLength.textContent = `My Clip: ${formatTime(hymn.startSec)} → ${formatTime(hymn.endSec)} (${formatTime(clipLen)})`;
+
+      // Mark Done & Next button styling
+      const isLast = currentIndex >= state.hymns.length - 1;
+      if (hymn.ready) {
+        el.btnToggleReady.className = 'flex items-center justify-center gap-2.5 px-4 py-3.5 min-h-[56px] rounded-2xl border-2 border-emerald-400 bg-emerald-500/20 text-emerald-200 font-extrabold text-base active:scale-95 transition-all';
+        el.readyCheckBox.className = 'w-5 h-5 rounded-md flex items-center justify-center bg-emerald-400 text-sanctuary-bg shrink-0';
+        el.readyCheckBox.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+        el.readyBtnLabel.textContent = 'Done! (Tap to undo)';
+      } else {
+        el.btnToggleReady.className = 'flex items-center justify-center gap-2.5 px-4 py-3.5 min-h-[56px] rounded-2xl border-2 border-emerald-400/50 bg-sanctuary-bg hover:bg-emerald-500/15 text-emerald-200 font-extrabold text-base active:scale-95 transition-all';
+        el.readyCheckBox.className = 'w-5 h-5 rounded-md flex items-center justify-center border-2 border-emerald-400/70 shrink-0';
+        el.readyCheckBox.innerHTML = '';
+        el.readyBtnLabel.textContent = isLast ? 'Mark Done!' : 'Mark Done & Next →';
+      }
+
+      // Swap Video & Notes section
+      el.editActiveSummary.textContent = `Hymn ${currentIndex + 1}: ${hymn.title} (${hymn.artist})`;
+      if (document.activeElement !== el.inputYtUrl) {
+        el.inputYtUrl.value = hymn.videoId;
+      }
+      if (document.activeElement !== el.inputCollabNote) {
+        el.inputCollabNote.value = hymn.note || '';
+      }
+      const q = encodeURIComponent(`${hymn.artist} ${hymn.title} live`);
+      el.btnSearchLive.href = `https://www.youtube.com/results?search_query=${q}`;
+
+      const now = (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function')
+        ? (ytPlayer.getCurrentTime() || 0)
+        : 0;
+      updateTimelineVisuals(now);
+    }
+
+    function renderEditHymnList() {
+      const doneCount = state.hymns.filter(h => h.ready).length;
+      el.editReadySummary.textContent = `${doneCount} of ${state.hymns.length} Done`;
+      el.editDoneProgress.style.width = ((doneCount / state.hymns.length) * 100) + '%';
+      el.allDoneBanner.classList.toggle('hidden', !(mode === 'edit' && doneCount === state.hymns.length));
+
+      el.editHymnList.innerHTML = state.hymns.map((h, i) => {
+        const isCurrent = (i === currentIndex);
+        const clipLen = Math.max(1, h.endSec - h.startSec);
+        const borderCls = isCurrent
+          ? 'border-sanctuary-gold bg-sanctuary-elevated ring-2 ring-sanctuary-gold/30'
+          : 'border-sanctuary-border bg-sanctuary-bg hover:bg-sanctuary-elevated/70';
+
+        const badge = h.ready
+          ? '<span class="w-7 h-7 rounded-full bg-emerald-400 text-sanctuary-bg flex items-center justify-center shrink-0 font-extrabold text-sm" title="Done">&#10003;</span>'
+          : `<span class="w-7 h-7 rounded-full ${isCurrent ? 'bg-sanctuary-gold text-sanctuary-bg' : 'bg-sanctuary-surface text-sanctuary-muted border border-sanctuary-border'} flex items-center justify-center shrink-0 font-extrabold text-xs">${i + 1}</span>`;
+
+        return `
+          <button
+            type="button"
+            data-edit-hymn="${i}"
+            class="w-full text-left flex items-center gap-3 p-3 min-h-[60px] rounded-xl border-2 transition-all active:scale-[0.99] ${borderCls}"
+          >
+            ${badge}
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-sm sm:text-base text-sanctuary-cream truncate">${escapeHtml(h.title)}</div>
+              <div class="text-xs text-sanctuary-muted truncate">${escapeHtml(h.artist)} &bull; <span class="text-sky-300">${escapeHtml(h.section)}</span></div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-mono text-xs font-bold ${isCurrent ? 'text-sanctuary-gold' : 'text-sanctuary-cream'}">${formatTime(h.startSec)}&ndash;${formatTime(h.endSec)}</div>
+              <div class="text-[11px] text-sanctuary-muted">${formatTime(clipLen)}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      el.editHymnList.querySelectorAll('[data-edit-hymn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-edit-hymn'));
+          selectHymnInEdit(idx);
+        });
+      });
+    }
+
+    function renderPresentGrid() {
+      const hymn = state.hymns[currentIndex];
+      const clipLen = Math.max(1, hymn.endSec - hymn.startSec);
+      if (!hasStarted || overlayState !== 'none') {
+        el.presentProgress.style.width = '0%';
+        el.presentTime.textContent = `0:00 / ${formatTime(clipLen)}`;
+      }
+      el.btnPrev.disabled = currentIndex <= 0;
+      el.btnNext.disabled = currentIndex >= state.hymns.length - 1;
+
+      el.presentHymnGrid.innerHTML = state.hymns.map((h, i) => {
+        const isCurrent = (i === currentIndex);
+        const cls = isCurrent
+          ? 'bg-sanctuary-gold text-sanctuary-bg border-sanctuary-gold shadow'
+          : (h.ready
+            ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500/40 hover:bg-emerald-500/25'
+            : 'bg-sanctuary-bg text-sanctuary-cream border-sanctuary-border hover:bg-sanctuary-elevated');
+        return `
+          <button
+            type="button"
+            data-present-hymn="${i}"
+            class="min-h-[48px] rounded-xl border-2 font-extrabold text-base transition-all active:scale-95 ${cls}"
+            aria-label="Play Hymn ${i + 1}: ${escapeHtml(h.title)}"
+          >
+            ${i + 1}
+          </button>
+        `;
+      }).join('');
+
+      el.presentHymnGrid.querySelectorAll('[data-present-hymn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-present-hymn'));
+          playHymnAt(idx, false);
+        });
+      });
+    }
+
+    function renderHymnListModal() {
+      el.modalListBody.innerHTML = state.hymns.map((h, i) => {
+        const isCurrent = (i === currentIndex);
+        return `
+          <button
+            type="button"
+            data-modal-hymn="${i}"
+            class="w-full text-left flex items-center justify-between gap-3 p-3.5 min-h-[60px] rounded-2xl border-2 transition-colors ${isCurrent ? 'border-sanctuary-gold bg-sanctuary-elevated' : 'border-sanctuary-border bg-sanctuary-bg hover:bg-sanctuary-elevated'}"
+          >
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-sanctuary-gold">Hymn ${i + 1} &bull; ${escapeHtml(h.section)}</div>
+              <div class="font-bold text-base text-sanctuary-cream truncate">${escapeHtml(h.title)}</div>
+              <div class="text-sm text-sanctuary-muted truncate">${escapeHtml(h.artist)}</div>
+            </div>
+            <span class="shrink-0 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-sanctuary-surface text-sanctuary-muted border border-sanctuary-border">
+              ${formatTime(h.startSec)}&ndash;${formatTime(h.endSec)}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      el.modalListBody.querySelectorAll('[data-modal-hymn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-modal-hymn'));
+          el.modalList.classList.add('hidden');
+          playHymnAt(idx, false);
+        });
+      });
+    }
+
+    function renderSettingsCard() {
+      const auto = Boolean(state.settings.autoAdvance);
+      const tc = Number(state.settings.titleCardSeconds) || 0;
+
+      const onCls = 'min-h-[48px] px-3 py-2 rounded-xl text-sm font-extrabold border-2 border-sanctuary-gold bg-sanctuary-gold text-sanctuary-bg transition-colors';
+      const offCls = 'min-h-[48px] px-3 py-2 rounded-xl text-sm font-bold border border-sanctuary-border bg-sanctuary-bg text-sanctuary-muted hover:text-sanctuary-cream transition-colors';
+
+      el.btnSetAuto.className = auto ? onCls : offCls;
+      el.btnSetPause.className = !auto ? onCls : offCls;
+
+      document.querySelectorAll('.tc-btn').forEach(btn => {
+        const val = Number(btn.getAttribute('data-tc'));
+        btn.className = 'tc-btn ' + (val === tc ? onCls : offCls);
+      });
+
+      const tcLabel = tc > 0 ? `${tc}s Title Cards` : 'No Title Cards';
+      el.settingsSummaryText.textContent = `${auto ? 'Auto-Advance' : 'Pause Between'} • ${tcLabel}`;
+    }
+
+    function renderAll() {
+      renderHeader();
+      renderTrimmer();
+      renderEditHymnList();
+      renderPresentGrid();
+      renderSettingsCard();
+      updatePlayButtons();
     }
 
     // =======================================================================
@@ -1308,15 +1761,18 @@
         const now = ytPlayer.getCurrentTime() || 0;
         const hymn = state.hymns[currentIndex];
 
-        // Update large live trimmer clock
+        if (videoDuration <= 0) updateDurationFromPlayer();
+
+        // Update Edit Mode live clock & timeline playhead
         el.editLiveTime.textContent = formatTime(now);
+        updateTimelineVisuals(now);
 
         // Update Present Mode clip progress bar
         const clipLen = Math.max(1, hymn.endSec - hymn.startSec);
         const elapsed = Math.max(0, now - hymn.startSec);
         const pct = Math.min(100, (elapsed / clipLen) * 100);
 
-        if (hasStarted && overlayState === 'none') {
+        if (mode === 'present' && hasStarted && overlayState === 'none') {
           el.presentProgress.style.width = pct + '%';
           el.presentTime.textContent = `${formatTime(Math.min(elapsed, clipLen))} / ${formatTime(clipLen)}`;
         }
@@ -1330,7 +1786,8 @@
           if (mode === 'edit') {
             isTestingClip = false;
             isPlaying = false;
-            showToast('Reached End Time (' + formatTime(hymn.endSec) + ')');
+            updatePlayButtons();
+            showToast('Stopped at End Time (' + formatTime(hymn.endSec) + ')!');
           } else {
             handleClipComplete();
           }
@@ -1338,27 +1795,59 @@
       }, 200);
     }
 
+    function selectHymnInEdit(index) {
+      if (index < 0 || index >= state.hymns.length) return;
+      currentIndex = index;
+      isTestingClip = false;
+      videoDuration = 0;
+      el.editVideoDuration.textContent = '/ --:--';
+      setOverlay('none');
+      renderAll();
+
+      const hymn = state.hymns[currentIndex];
+      if (ytReady && ytPlayer) {
+        try {
+          ytPlayer.cueVideoById({ videoId: hymn.videoId, startSeconds: hymn.startSec });
+          el.editLiveTime.textContent = formatTime(hymn.startSec);
+        } catch (e) {
+          mountYouTubePlayer(hymn.videoId, hymn.startSec, false);
+        }
+      } else {
+        pendingAction = () => cueCurrentHymnInPlayer();
+      }
+    }
+
     function cueCurrentHymnInPlayer() {
       if (!ytReady || !ytPlayer) return;
       const hymn = state.hymns[currentIndex];
+      videoDuration = 0;
       try {
         ytPlayer.cueVideoById({ videoId: hymn.videoId, startSeconds: hymn.startSec });
-      } catch (e) {}
+      } catch (e) {
+        mountYouTubePlayer(hymn.videoId, hymn.startSec, false);
+      }
     }
 
     function loadAndPlayCurrentVideo(startSec) {
       setOverlay('none');
       const hymn = state.hymns[currentIndex];
+      const start = Math.max(0, Number(startSec) || 0);
       el.presentStatus.textContent = 'Starting video...';
+
+      if (!ytReady || !ytPlayer) {
+        mountYouTubePlayer(hymn.videoId, start, true);
+        return;
+      }
+
       try {
-        // Synchronous call inside user gesture for iPad Safari compliance
+        // Keep synchronous inside user click gesture for iPad Safari
         ytPlayer.loadVideoById({
           videoId: hymn.videoId,
-          startSeconds: Math.max(0, Number(startSec) || 0)
+          startSeconds: start
         });
         ytPlayer.playVideo();
       } catch (err) {
-        onPlayerError({ data: 2 });
+        mountYouTubePlayer(hymn.videoId, start, true);
       }
     }
 
@@ -1368,6 +1857,7 @@
       currentIndex = index;
       hasStarted = true;
       isTestingClip = false;
+      videoDuration = 0;
       renderAll();
 
       const hymn = state.hymns[currentIndex];
@@ -1378,10 +1868,6 @@
       if (!ytReady) {
         pendingAction = () => playHymnAt(index, skipTitleCard);
         el.presentStatus.textContent = 'Loading player...';
-        clearTimeout(ytLoadTimeout);
-        ytLoadTimeout = setTimeout(() => {
-          if (!ytReady) onPlayerError({ data: 'timeout' });
-        }, 6500);
         return;
       }
 
@@ -1402,7 +1888,7 @@
       el.tcCountdown.textContent = String(seconds);
       setOverlay('titleCard');
       el.presentStatus.textContent = 'Title card';
-      updatePrimaryPlayButton();
+      updatePlayButtons();
 
       let rem = seconds;
       titleCardTimer = setInterval(() => {
@@ -1426,12 +1912,12 @@
     function handleClipComplete() {
       isPlaying = false;
       el.presentProgress.style.width = '100%';
-      updatePrimaryPlayButton();
+      updatePlayButtons();
 
       if (currentIndex >= state.hymns.length - 1) {
         setOverlay('end');
         el.presentStatus.textContent = 'Presentation complete';
-        updatePrimaryPlayButton();
+        updatePlayButtons();
         return;
       }
 
@@ -1443,31 +1929,42 @@
         el.betweenSubtitle.textContent = `${next.artist} • ${next.section}`;
         setOverlay('pausedBetween');
         el.presentStatus.textContent = `Ready for Hymn ${currentIndex + 2}`;
-        updatePrimaryPlayButton();
+        updatePlayButtons();
       }
     }
 
     function togglePlayPause() {
-      if (!hasStarted || overlayState === 'welcome') {
-        playHymnAt(currentIndex, false);
-        return;
-      }
-      if (overlayState === 'end') {
-        playHymnAt(0, false);
-        return;
-      }
-      if (overlayState === 'titleCard') {
-        clearTitleCardTimer();
-        loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec);
-        return;
-      }
-      if (overlayState === 'pausedBetween') {
-        playHymnAt(currentIndex + 1, false);
-        return;
+      if (mode === 'present') {
+        if (!hasStarted || overlayState === 'welcome') {
+          playHymnAt(currentIndex, false);
+          return;
+        }
+        if (overlayState === 'end') {
+          playHymnAt(0, false);
+          return;
+        }
+        if (overlayState === 'titleCard') {
+          clearTitleCardTimer();
+          loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec);
+          return;
+        }
+        if (overlayState === 'pausedBetween') {
+          playHymnAt(currentIndex + 1, false);
+          return;
+        }
       }
       if (!ytReady || !ytPlayer) return;
       if (isPlaying) ytPlayer.pauseVideo();
       else ytPlayer.playVideo();
+    }
+
+    function scrubBy(deltaSec) {
+      if (!ytReady || !ytPlayer) return;
+      const now = ytPlayer.getCurrentTime?.() || 0;
+      const next = Math.max(0, now + deltaSec);
+      ytPlayer.seekTo(next, true);
+      el.editLiveTime.textContent = formatTime(next);
+      updateTimelineVisuals(next);
     }
 
     // =======================================================================
@@ -1490,8 +1987,8 @@
       el.inputShareUrl.value = shareUrl;
       const readyCount = state.hymns.filter(h => h.ready).length;
       const shareData = {
-        title: "Mom's Church Hymn Presentation",
-        text: `Updated hymn montage (${readyCount}/10 ready). Open in Safari to play or edit:`,
+        title: "Church Hymn Presentation",
+        text: `Updated hymn presentation (${readyCount}/10 done). Open to play or edit:`,
         url: shareUrl
       };
 
@@ -1504,7 +2001,7 @@
           if (err && err.name === 'AbortError') return;
         }
       }
-      copyTextToClipboard(shareUrl, 'Link copied! Paste it in a text message.');
+      copyTextToClipboard(shareUrl, 'Link copied! Paste it in a message.');
     }
 
     function downloadStandaloneHtml() {
@@ -1524,7 +2021,7 @@
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('Downloaded index.html! Ready for Netlify Drop.');
+      showToast('Downloaded index.html!');
     }
 
     // =======================================================================
@@ -1532,6 +2029,11 @@
     // =======================================================================
     el.btnBannerHost.addEventListener('click', openShareModal);
     el.btnDismissFileBanner.addEventListener('click', () => el.fileBanner.classList.add('hidden'));
+    el.btnBannerPresent.addEventListener('click', () => {
+      hasStarted = false;
+      currentIndex = 0;
+      setMode('present');
+    });
 
     // Mode Toggle & Share Modal
     el.tabPresent.addEventListener('click', () => setMode('present'));
@@ -1544,7 +2046,7 @@
     el.btnCopyPublicLink.addEventListener('click', () => {
       const url = getShareableUrl();
       el.inputShareUrl.value = url;
-      copyTextToClipboard(url, 'Link copied! Paste it in a text message.');
+      copyTextToClipboard(url, 'Link copied! Paste it in a message.');
     });
     el.btnDownloadHtml.addEventListener('click', downloadStandaloneHtml);
     el.btnCopyJson.addEventListener('click', () => {
@@ -1578,7 +2080,17 @@
     el.btnBetweenNext.addEventListener('click', () => playHymnAt(currentIndex + 1, false));
     el.btnBetweenReplay.addEventListener('click', () => playHymnAt(currentIndex, true));
     el.btnPlayAgain.addEventListener('click', () => playHymnAt(0, false));
-    el.btnErrorNext.addEventListener('click', () => { if (currentIndex < state.hymns.length - 1) playHymnAt(currentIndex + 1, false); });
+    el.btnErrorRetry.addEventListener('click', () => {
+      setOverlay('none');
+      const hymn = state.hymns[currentIndex];
+      mountYouTubePlayer(hymn.videoId, hymn.startSec, true);
+    });
+    el.btnErrorNext.addEventListener('click', () => {
+      if (currentIndex < state.hymns.length - 1) {
+        if (mode === 'edit') selectHymnInEdit(currentIndex + 1);
+        else playHymnAt(currentIndex + 1, false);
+      }
+    });
 
     // Present Mode Hymn List Modal
     el.btnOpenList.addEventListener('click', () => { renderHymnListModal(); el.modalList.classList.remove('hidden'); });
@@ -1598,40 +2110,76 @@
       el.fullscreenLabel.textContent = document.fullscreenElement ? 'Exit Full' : 'Full Screen';
     });
 
+    // Edit Mode: Interactive Timeline Tap-to-Seek
+    el.clipTimeline.addEventListener('click', (e) => {
+      if (!ytReady || !ytPlayer) return;
+      const rect = el.clipTimeline.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      const hymn = state.hymns[currentIndex];
+      const total = Math.max(videoDuration, hymn.endSec + 15, 60);
+      const target = Math.floor(ratio * total);
+      isTestingClip = false;
+      ytPlayer.seekTo(target, true);
+      el.editLiveTime.textContent = formatTime(target);
+      updateTimelineVisuals(target);
+    });
+
     // Edit Mode: Quick Scrub & Start/End Capture
-    el.btnScrubBack.addEventListener('click', () => {
-      if (!ytReady || !ytPlayer) return;
-      ytPlayer.seekTo(Math.max(0, (ytPlayer.getCurrentTime() || 0) - 5), true);
-    });
-    el.btnScrubFwd.addEventListener('click', () => {
-      if (!ytReady || !ytPlayer) return;
-      ytPlayer.seekTo((ytPlayer.getCurrentTime() || 0) + 5, true);
-    });
+    el.btnScrubBack5.addEventListener('click', () => scrubBy(-5));
+    el.btnScrubBack1.addEventListener('click', () => scrubBy(-1));
+    el.btnScrubFwd1.addEventListener('click', () => scrubBy(1));
+    el.btnScrubFwd5.addEventListener('click', () => scrubBy(5));
     el.btnScrubPlay.addEventListener('click', () => {
-      if (!ytReady || !ytPlayer) return;
-      if (isPlaying) ytPlayer.pauseVideo();
-      else ytPlayer.playVideo();
+      isTestingClip = false;
+      togglePlayPause();
     });
 
     el.btnSetStartNow.addEventListener('click', () => {
-      if (!ytReady || !ytPlayer) return;
+      if (!ytReady || !ytPlayer) {
+        showToast('Press Play on the video first!');
+        return;
+      }
       const now = Math.floor(ytPlayer.getCurrentTime() || 0);
       const hymn = state.hymns[currentIndex];
       hymn.startSec = now;
       if (hymn.endSec <= hymn.startSec) hymn.endSec = hymn.startSec + 30;
       renderAll();
       saveState(false);
-      showToast('Start set to ' + formatTime(hymn.startSec));
+      showToast('Start set to ' + formatTime(hymn.startSec) + '!');
     });
 
     el.btnSetEndNow.addEventListener('click', () => {
-      if (!ytReady || !ytPlayer) return;
+      if (!ytReady || !ytPlayer) {
+        showToast('Press Play on the video first!');
+        return;
+      }
       const now = Math.floor(ytPlayer.getCurrentTime() || 0);
       const hymn = state.hymns[currentIndex];
-      hymn.endSec = Math.max(hymn.startSec + 1, now);
+      if (now <= hymn.startSec) {
+        showToast('End time must be after Start time (' + formatTime(hymn.startSec) + ')!');
+        return;
+      }
+      hymn.endSec = now;
+      try { ytPlayer.pauseVideo(); } catch (e) {}
       renderAll();
       saveState(false);
-      showToast('End set to ' + formatTime(hymn.endSec));
+      showToast('End set to ' + formatTime(hymn.endSec) + '!');
+    });
+
+    // Quick Preview Helpers (Play from Start / Check Last 5 Seconds)
+    el.btnJumpStart.addEventListener('click', () => {
+      isTestingClip = false;
+      const hymn = state.hymns[currentIndex];
+      loadAndPlayCurrentVideo(hymn.startSec);
+      showToast('Playing from Start (' + formatTime(hymn.startSec) + ')');
+    });
+
+    el.btnCheckEnding.addEventListener('click', () => {
+      isTestingClip = true;
+      const hymn = state.hymns[currentIndex];
+      const previewStart = Math.max(hymn.startSec, hymn.endSec - 5);
+      loadAndPlayCurrentVideo(previewStart);
+      showToast(`Checking ending: ${formatTime(previewStart)} → ${formatTime(hymn.endSec)}`);
     });
 
     // Edit Mode: Tactile Nudge Pills
@@ -1666,20 +2214,30 @@
       saveState(false);
     });
 
-    // Edit Mode: Test This Clip & Mark Ready
+    // Step 3: Test My Clip & Mark Done + Advance to Next
     el.btnTestClip.addEventListener('click', () => {
       isTestingClip = true;
-      loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec);
-      showToast(`Testing ${formatTime(state.hymns[currentIndex].startSec)} → ${formatTime(state.hymns[currentIndex].endSec)}`);
+      const hymn = state.hymns[currentIndex];
+      loadAndPlayCurrentVideo(hymn.startSec);
+      showToast(`Testing ${formatTime(hymn.startSec)} → ${formatTime(hymn.endSec)}`);
     });
 
     el.btnToggleReady.addEventListener('click', () => {
-      state.hymns[currentIndex].ready = !state.hymns[currentIndex].ready;
-      renderAll();
+      const hymn = state.hymns[currentIndex];
+      const markingDone = !hymn.ready;
+      hymn.ready = markingDone;
       saveState(false);
+
+      if (markingDone && currentIndex < state.hymns.length - 1) {
+        showToast(`Hymn ${currentIndex + 1} done! Moving to Hymn ${currentIndex + 2}...`);
+        selectHymnInEdit(currentIndex + 1);
+      } else {
+        renderAll();
+        if (markingDone) showToast('Awesome! All done with Hymn 10!');
+      }
     });
 
-    // Edit Mode: Swap Video & Notes
+    // Swap Video & Notes
     el.btnLoadVideo.addEventListener('click', () => {
       const id = extractVideoId(el.inputYtUrl.value);
       if (!id) {
@@ -1691,7 +2249,8 @@
       isTestingClip = false;
       renderAll();
       saveState(false);
-      if (ytReady) loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec);
+      loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec);
+      showToast('Loaded new video!');
     });
 
     el.inputCollabNote.addEventListener('input', () => {
@@ -1719,74 +2278,6 @@
       });
     });
 
-    el.inputStartTime.addEventListener('change', () => {
-      const hymn = state.hymns[currentIndex];
-      hymn.startSec = parseTime(el.inputStartTime.value, hymn.startSec);
-      if (hymn.endSec <= hymn.startSec) hymn.endSec = hymn.startSec + 1;
-      renderAll();
-      saveToCloud(true);
-    });
-
-    el.inputEndTime.addEventListener('change', () => {
-      const hymn = state.hymns[currentIndex];
-      hymn.endSec = Math.max(hymn.startSec + 1, parseTime(el.inputEndTime.value, hymn.endSec));
-      renderAll();
-      saveToCloud(true);
-    });
-
-    // Edit Mode: Test This Clip & Mark Ready
-    el.btnTestClip.addEventListener('click', () => {
-      isTestingClip = true;
-      loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec);
-      showToast(`Testing ${formatTime(state.hymns[currentIndex].startSec)} → ${formatTime(state.hymns[currentIndex].endSec)}`);
-    });
-
-    el.btnToggleReady.addEventListener('click', () => {
-      state.hymns[currentIndex].ready = !state.hymns[currentIndex].ready;
-      renderAll();
-      saveToCloud(true);
-    });
-
-    // Edit Mode: Swap Video & Notes
-    el.btnLoadVideo.addEventListener('click', () => {
-      const id = extractVideoId(el.inputYtUrl.value);
-      if (!id) {
-        showToast('Please paste a valid YouTube link or 11-character ID.');
-        return;
-      }
-      state.hymns[currentIndex].videoId = id;
-      el.inputYtUrl.value = id;
-      isTestingClip = false;
-      renderAll();
-      saveToCloud(true);
-      if (ytReady) loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec);
-    });
-
-    el.inputCollabNote.addEventListener('input', () => {
-      state.hymns[currentIndex].note = el.inputCollabNote.value;
-      clearTimeout(noteSaveTimer);
-      noteSaveTimer = setTimeout(() => saveToCloud(false), 650);
-    });
-
-    // Presentation Settings
-    el.btnSetAuto.addEventListener('click', () => {
-      state.settings.autoAdvance = true;
-      renderSettingsCard();
-      saveToCloud(true);
-    });
-    el.btnSetPause.addEventListener('click', () => {
-      state.settings.autoAdvance = false;
-      renderSettingsCard();
-      saveToCloud(true);
-    });
-    document.querySelectorAll('.tc-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.settings.titleCardSeconds = Number(btn.getAttribute('data-tc'));
-        renderSettingsCard();
-        saveToCloud(true);
-      });
-    });
-
     // Desktop Keyboard Shortcuts
     document.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
@@ -1796,10 +2287,18 @@
         togglePlayPause();
       } else if (e.code === 'ArrowRight') {
         e.preventDefault();
-        if (currentIndex < state.hymns.length - 1) playHymnAt(currentIndex + 1, false);
+        if (mode === 'present') {
+          if (currentIndex < state.hymns.length - 1) playHymnAt(currentIndex + 1, false);
+        } else {
+          scrubBy(5);
+        }
       } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
-        if (currentIndex > 0) playHymnAt(currentIndex - 1, false);
+        if (mode === 'present') {
+          if (currentIndex > 0) playHymnAt(currentIndex - 1, false);
+        } else {
+          scrubBy(-5);
+        }
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
@@ -1810,15 +2309,14 @@
     });
 
     // =======================================================================
-    // INITIALIZE
+    // INITIALIZE (Starts right in Edit & Pick mode with clean YT mount)
     // =======================================================================
     if (isSandboxedPreview()) {
       el.fileBanner.classList.remove('hidden');
     }
     loadInitialState();
-    setOverlay('welcome');
-    renderAll();
-    loadYouTubeApiScript();
+    setMode('edit');
+    mountYouTubePlayer(state.hymns[currentIndex].videoId, state.hymns[currentIndex].startSec, false);
   </script>
 </body>
 </html>
