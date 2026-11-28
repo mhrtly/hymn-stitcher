@@ -214,6 +214,14 @@
             <!-- Empty mount point: YT.Player creates the iframe cleanly here (no src race condition) -->
             <div id="yt-player-host" class="w-full h-full"></div>
 
+            <!-- DYNAMIC BLACK CURTAIN (Guess the Singer fade-in & end-of-clip fade-out) -->
+            <div
+              id="stage-curtain"
+              aria-hidden="true"
+              class="pointer-events-none absolute inset-0 z-10 bg-black"
+              style="opacity: 0; display: none;"
+            ></div>
+
             <!-- OVERLAY: WELCOME (Present Mode only, 100% Opaque) -->
             <div id="overlay-welcome" class="hidden absolute inset-0 z-20 bg-sanctuary-bg flex flex-col items-center justify-center text-center p-4 sm:p-8 overflow-y-auto">
               <p class="text-sanctuary-gold font-bold uppercase tracking-widest text-xs sm:text-sm mb-1.5">
@@ -458,10 +466,10 @@
               type="button"
               class="flex items-center justify-center gap-2 px-4 py-3.5 min-h-[56px] rounded-2xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg font-extrabold text-base shadow-md active:scale-95 transition-transform"
             >
-              <svg class="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <svg id="test-clip-icon" class="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M8 5v14l11-7z"/>
               </svg>
-              <span>Step 3: Test My Clip</span>
+              <span id="test-clip-label">Step 3: Test My Clip</span>
             </button>
 
             <button
@@ -480,10 +488,22 @@
         <!-- ================================================================= -->
         <section id="view-present" class="hidden mt-3.5 sm:mt-4 flex flex-col gap-3.5 sm:gap-4">
 
+          <!-- Guess the Singer Early Reveal Button (Shown ONLY while revealing in Present Mode) -->
+          <button
+            id="btn-reveal-now"
+            type="button"
+            class="hidden w-full flex items-center justify-center gap-2 px-5 py-3.5 min-h-[56px] rounded-2xl bg-violet-500/20 hover:bg-violet-500/30 text-violet-100 border-2 border-violet-400/60 font-extrabold text-lg active:scale-[0.98] transition-all"
+          >
+            <span>&#10024; Reveal Singer Now</span>
+          </button>
+
           <!-- Clip Progress Bar + 5x2 Mobile / 10x1 iPad & Desktop Hymn Row -->
           <div class="bg-sanctuary-surface rounded-2xl p-3.5 sm:p-4 border border-sanctuary-border">
-            <div class="flex items-center justify-between text-sm sm:text-base font-medium text-sanctuary-muted mb-2">
-              <span id="present-status">Ready to start</span>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base font-medium text-sanctuary-muted mb-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="present-status">Ready to start</span>
+                <span id="present-effects-pill" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-500/15 text-violet-200 border border-violet-400/35"></span>
+              </div>
               <span id="present-time" class="tabular-nums font-bold text-sanctuary-cream">0:00 / 0:55</span>
             </div>
             <div class="w-full h-3 bg-sanctuary-bg rounded-full overflow-hidden border border-sanctuary-border/60">
@@ -595,6 +615,88 @@
 
           <div id="edit-hymn-list" class="space-y-2">
             <!-- Populated by JavaScript -->
+          </div>
+        </div>
+
+        <!-- Show Effects Card: Guess the Singer + Video/Audio Fade-Out -->
+        <div class="bg-sanctuary-surface rounded-2xl p-4 border-2 border-violet-400/35 space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-sanctuary-cream">
+                &#127908; Guess the Singer Mode
+              </h2>
+              <p class="text-xs text-sanctuary-muted mt-0.5">
+                Starts 100% black &amp; slowly fades in so everyone can guess!
+              </p>
+            </div>
+            <button
+              id="btn-toggle-guess"
+              type="button"
+              role="switch"
+              aria-checked="false"
+              class="shrink-0 min-h-[44px] px-4 rounded-xl font-extrabold text-sm border-2 transition-all active:scale-95"
+            >
+              OFF
+            </button>
+          </div>
+
+          <!-- Reveal Duration Controls (shown when Guess the Singer is ON) -->
+          <div id="guess-reveal-controls" class="hidden pt-2 border-t border-sanctuary-border space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="input-reveal-sec" class="text-xs sm:text-sm font-bold text-violet-200">
+                Fade-In Reveal Time (seconds)
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input
+                  id="input-reveal-sec"
+                  type="number"
+                  min="1"
+                  max="120"
+                  step="1"
+                  value="15"
+                  class="w-20 min-h-[40px] text-center rounded-xl bg-sanctuary-bg border-2 border-violet-400/50 text-sanctuary-cream font-mono font-bold text-base focus:outline-none focus:border-violet-300"
+                />
+                <span class="text-xs font-bold text-sanctuary-muted">sec</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5">
+              <button data-reveal="5" type="button" class="reveal-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">5s</button>
+              <button data-reveal="10" type="button" class="reveal-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">10s</button>
+              <button data-reveal="15" type="button" class="reveal-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">15s</button>
+              <button data-reveal="20" type="button" class="reveal-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">20s</button>
+              <button data-reveal="30" type="button" class="reveal-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">30s</button>
+            </div>
+          </div>
+
+          <!-- Video & Audio End Fade-Out Controls -->
+          <div class="pt-3 border-t border-sanctuary-border space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <label for="input-fadeout-sec" class="text-xs sm:text-sm font-bold text-sanctuary-cream">
+                  End Fade-Out (Video &amp; Sound)
+                </label>
+                <p class="text-[11px] text-sanctuary-muted">Fades to black &amp; lowers audio at clip end</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input
+                  id="input-fadeout-sec"
+                  type="number"
+                  min="0"
+                  max="20"
+                  step="1"
+                  value="3"
+                  class="w-20 min-h-[40px] text-center rounded-xl bg-sanctuary-bg border-2 border-sanctuary-gold/50 text-sanctuary-cream font-mono font-bold text-base focus:outline-none focus:border-sanctuary-gold"
+                />
+                <span class="text-xs font-bold text-sanctuary-muted">sec</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5">
+              <button data-fadeout="0" type="button" class="fadeout-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">Off</button>
+              <button data-fadeout="2" type="button" class="fadeout-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">2s</button>
+              <button data-fadeout="3" type="button" class="fadeout-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">3s</button>
+              <button data-fadeout="5" type="button" class="fadeout-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">5s</button>
+              <button data-fadeout="8" type="button" class="fadeout-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">8s</button>
+            </div>
           </div>
         </div>
 
@@ -865,7 +967,10 @@
     const BAKED_DATA = /*__BAKED_DATA_START__*/{
       "settings": {
         "autoAdvance": true,
-        "titleCardSeconds": 3
+        "titleCardSeconds": 3,
+        "guessMode": false,
+        "revealSeconds": 15,
+        "fadeOutSeconds": 3
       },
       "hymns": [
         { "artist": "Mahalia Jackson", "title": "What a Friend We Have in Jesus", "section": "1st verse ONLY (no chorus)", "videoId": "KM2kbogwgBM", "startSec": 0, "endSec": 55, "note": "", "ready": false },
@@ -892,7 +997,17 @@
     let hasStarted = false;
     let isPlaying = false;
     let isTestingClip = false;
+    let testIncludeGuessFade = false;
     let videoDuration = 0;
+
+    // Reliable clip-boundary & fade tracking
+    let clipPlaybackArmed = false;
+    let clipPlaybackStartedAt = 0;
+    let clipEndHandled = false;
+    let loadedVideoId = '';
+    let singerRevealed = false;
+    let baseVolume = 100;
+    let lastAppliedVolume = 100;
 
     let ytApiPromise = null;
     let ytPlayer = null;
@@ -933,6 +1048,7 @@
       headerArtist: document.getElementById('header-hymn-artist'),
 
       ytPlayerHost: document.getElementById('yt-player-host'),
+      stageCurtain: document.getElementById('stage-curtain'),
       overlays: {
         welcome: document.getElementById('overlay-welcome'),
         titleCard: document.getElementById('overlay-titleCard'),
@@ -967,7 +1083,9 @@
 
       // Present Mode
       viewPresent: document.getElementById('view-present'),
+      btnRevealNow: document.getElementById('btn-reveal-now'),
       presentStatus: document.getElementById('present-status'),
+      presentEffectsPill: document.getElementById('present-effects-pill'),
       presentTime: document.getElementById('present-time'),
       presentProgress: document.getElementById('present-progress'),
       presentHymnGrid: document.getElementById('present-hymn-grid'),
@@ -1001,6 +1119,8 @@
       inputStartTime: document.getElementById('input-start-time'),
       inputEndTime: document.getElementById('input-end-time'),
       btnTestClip: document.getElementById('btn-test-clip'),
+      testClipIcon: document.getElementById('test-clip-icon'),
+      testClipLabel: document.getElementById('test-clip-label'),
       btnToggleReady: document.getElementById('btn-toggle-ready'),
       readyCheckBox: document.getElementById('ready-check-box'),
       readyBtnLabel: document.getElementById('ready-btn-label'),
@@ -1010,6 +1130,10 @@
       editReadySummary: document.getElementById('edit-ready-summary'),
       editDoneProgress: document.getElementById('edit-done-progress'),
       editHymnList: document.getElementById('edit-hymn-list'),
+      btnToggleGuess: document.getElementById('btn-toggle-guess'),
+      guessRevealControls: document.getElementById('guess-reveal-controls'),
+      inputRevealSec: document.getElementById('input-reveal-sec'),
+      inputFadeoutSec: document.getElementById('input-fadeout-sec'),
       editActiveSummary: document.getElementById('edit-active-summary'),
       btnSearchLive: document.getElementById('btn-search-live'),
       inputYtUrl: document.getElementById('input-yt-url'),
@@ -1126,6 +1250,9 @@
       const compact = {
         a: st.settings.autoAdvance ? 1 : 0,
         t: Number(st.settings.titleCardSeconds) || 0,
+        g: st.settings.guessMode ? 1 : 0,
+        r: Math.max(1, Math.min(120, Number(st.settings.revealSeconds) || 15)),
+        f: Math.max(0, Math.min(20, Number(st.settings.fadeOutSeconds ?? 3))),
         h: st.hymns.map(h => [
           h.videoId,
           Math.max(0, Math.floor(h.startSec)),
@@ -1146,7 +1273,10 @@
         return normalizeState({
           settings: {
             autoAdvance: Boolean(parsed.a),
-            titleCardSeconds: Number(parsed.t ?? 3)
+            titleCardSeconds: Number(parsed.t ?? 3),
+            guessMode: Boolean(parsed.g ?? false),
+            revealSeconds: Number(parsed.r ?? 15),
+            fadeOutSeconds: Number(parsed.f ?? 3)
           },
           hymns: parsed.h.map(row => ({
             videoId: row[0],
@@ -1217,10 +1347,15 @@
 
     function normalizeState(raw) {
       if (!raw || !Array.isArray(raw.hymns) || raw.hymns.length !== 10) return null;
+      const revealRaw = Number(raw.settings?.revealSeconds ?? 15);
+      const fadeOutRaw = Number(raw.settings?.fadeOutSeconds ?? 3);
       return {
         settings: {
           autoAdvance: raw.settings?.autoAdvance ?? true,
-          titleCardSeconds: Number(raw.settings?.titleCardSeconds ?? 3)
+          titleCardSeconds: Number(raw.settings?.titleCardSeconds ?? 3),
+          guessMode: Boolean(raw.settings?.guessMode ?? false),
+          revealSeconds: isNaN(revealRaw) ? 15 : Math.max(1, Math.min(120, Math.round(revealRaw))),
+          fadeOutSeconds: isNaN(fadeOutRaw) ? 3 : Math.max(0, Math.min(20, Math.round(fadeOutRaw)))
         },
         hymns: raw.hymns.map((h, i) => {
           const def = BAKED_DATA.hymns[i];
@@ -1365,6 +1500,7 @@
           onError: onPlayerError
         }
       });
+      loadedVideoId = videoId;
     }
 
     function onPlayerReady() {
@@ -1372,6 +1508,11 @@
       try {
         const iframe = ytPlayer.getIframe?.();
         if (iframe) iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        const vol = ytPlayer.getVolume?.();
+        if (typeof vol === 'number' && vol > 10) {
+          baseVolume = vol;
+          lastAppliedVolume = vol;
+        }
       } catch (e) {}
 
       updateDurationFromPlayer();
@@ -1416,19 +1557,25 @@
         updatePlayButtons();
       } else if (event.data === YT.PlayerState.ENDED) {
         isPlaying = false;
-        updatePlayButtons();
         if (mode === 'present' && hasStarted && overlayState === 'none') {
-          handleClipComplete();
+          if (!clipEndHandled) {
+            clipEndHandled = true;
+            handleClipComplete();
+          }
         } else if (isTestingClip) {
-          isTestingClip = false;
-          showToast('Clip test finished!');
+          stopClipTest(false, 'Clip test finished!');
         }
+        updatePlayButtons();
       }
     }
 
     function onPlayerError(event) {
       isPlaying = false;
       isTestingClip = false;
+      testIncludeGuessFade = false;
+      clipPlaybackArmed = false;
+      setCurtainOpacity(0);
+      restoreVolume();
       clearTitleCardTimer();
       const hymn = state.hymns[currentIndex];
       const code = event.data;
@@ -1465,6 +1612,12 @@
       if (nextMode !== 'edit' && nextMode !== 'present') return;
       mode = nextMode;
       isTestingClip = false;
+      testIncludeGuessFade = false;
+      clipPlaybackArmed = false;
+      clipEndHandled = false;
+      singerRevealed = false;
+      setCurtainOpacity(0);
+      restoreVolume();
       clearTitleCardTimer();
 
       const isEdit = (mode === 'edit');
@@ -1519,6 +1672,22 @@
       // Edit mode Play / Pause button
       el.btnScrubPlay.textContent = isPlaying ? 'Pause' : 'Play';
 
+      // Edit mode Test My Clip button active state
+      const hymn = state.hymns[currentIndex];
+      if (isTestingClip) {
+        el.btnTestClip.className = 'flex items-center justify-center gap-2 px-4 py-3.5 min-h-[56px] rounded-2xl bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-base shadow-md active:scale-95 transition-transform';
+        el.testClipIcon.innerHTML = '<rect x="6" y="6" width="12" height="12" rx="1.5"/>';
+        el.testClipLabel.textContent = `Stop Test (ends ${formatTime(hymn.endSec)})`;
+      } else {
+        el.btnTestClip.className = 'flex items-center justify-center gap-2 px-4 py-3.5 min-h-[56px] rounded-2xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg font-extrabold text-base shadow-md active:scale-95 transition-transform';
+        el.testClipIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+        el.testClipLabel.textContent = 'Step 3: Test My Clip';
+      }
+
+      // Present mode "Reveal Singer Now" button
+      const showRevealBtn = (mode === 'present' && hasStarted && overlayState === 'none' && state.settings.guessMode && !singerRevealed);
+      el.btnRevealNow.classList.toggle('hidden', !showRevealBtn);
+
       // Present mode extra-large primary button
       const playSvg = '<svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
       const pauseSvg = '<svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
@@ -1558,15 +1727,19 @@
 
     function renderHeader() {
       const hymn = state.hymns[currentIndex];
+      const hideArtist = (mode === 'present' && state.settings.guessMode && !singerRevealed);
+
       el.headerCounter.textContent = `Hymn ${currentIndex + 1} of ${state.hymns.length}`;
       el.headerSection.textContent = `Goal: ${hymn.section}`;
       el.headerTitle.textContent = hymn.title;
-      el.headerArtist.textContent = hymn.artist;
+      el.headerArtist.textContent = hideArtist ? "Who's Singing? (Listen closely...)" : hymn.artist;
       el.headerReady.classList.toggle('hidden', !hymn.ready);
 
-      // Keep welcome overlay text in sync
+      // Keep welcome overlay text in sync (don't spoil singer when Guess Mode is ON)
       el.welcomeTitle.textContent = hymn.title;
-      el.welcomeSubtitle.textContent = `${hymn.artist} • ${hymn.section}`;
+      el.welcomeSubtitle.textContent = state.settings.guessMode
+        ? `Guess the Singer Mode (${state.settings.revealSeconds}s reveal) • ${hymn.section}`
+        : `${hymn.artist} • ${hymn.section}`;
     }
 
     function renderTrimmer() {
@@ -1726,6 +1899,9 @@
     function renderSettingsCard() {
       const auto = Boolean(state.settings.autoAdvance);
       const tc = Number(state.settings.titleCardSeconds) || 0;
+      const guess = Boolean(state.settings.guessMode);
+      const revealSec = Math.max(1, Number(state.settings.revealSeconds) || 15);
+      const fadeOutSec = Math.max(0, Number(state.settings.fadeOutSeconds ?? 3));
 
       const onCls = 'min-h-[48px] px-3 py-2 rounded-xl text-sm font-extrabold border-2 border-sanctuary-gold bg-sanctuary-gold text-sanctuary-bg transition-colors';
       const offCls = 'min-h-[48px] px-3 py-2 rounded-xl text-sm font-bold border border-sanctuary-border bg-sanctuary-bg text-sanctuary-muted hover:text-sanctuary-cream transition-colors';
@@ -1738,8 +1914,49 @@
         btn.className = 'tc-btn ' + (val === tc ? onCls : offCls);
       });
 
+      // Guess the Singer toggle & reveal duration pills
+      el.btnToggleGuess.setAttribute('aria-checked', String(guess));
+      el.btnToggleGuess.textContent = guess ? 'ON' : 'OFF';
+      el.btnToggleGuess.className = guess
+        ? 'shrink-0 min-h-[44px] px-4 rounded-xl font-extrabold text-sm border-2 border-violet-300 bg-violet-400 text-sanctuary-bg shadow active:scale-95 transition-all'
+        : 'shrink-0 min-h-[44px] px-4 rounded-xl font-extrabold text-sm border-2 border-sanctuary-border bg-sanctuary-bg text-sanctuary-muted hover:text-sanctuary-cream active:scale-95 transition-all';
+      el.guessRevealControls.classList.toggle('hidden', !guess);
+
+      if (document.activeElement !== el.inputRevealSec) {
+        el.inputRevealSec.value = String(revealSec);
+      }
+      const smOnViolet = 'min-h-[42px] rounded-xl text-xs sm:text-sm font-extrabold border-2 border-violet-300 bg-violet-400 text-sanctuary-bg transition-colors';
+      const smOnGold = 'min-h-[42px] rounded-xl text-xs sm:text-sm font-extrabold border-2 border-sanctuary-gold bg-sanctuary-gold text-sanctuary-bg transition-colors';
+      const smOff = 'min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border border-sanctuary-border bg-sanctuary-bg text-sanctuary-muted hover:text-sanctuary-cream transition-colors';
+
+      document.querySelectorAll('.reveal-btn').forEach(btn => {
+        const val = Number(btn.getAttribute('data-reveal'));
+        btn.className = 'reveal-btn ' + (val === revealSec ? smOnViolet : smOff);
+      });
+
+      // End Fade-Out duration pills
+      if (document.activeElement !== el.inputFadeoutSec) {
+        el.inputFadeoutSec.value = String(fadeOutSec);
+      }
+      document.querySelectorAll('.fadeout-btn').forEach(btn => {
+        const val = Number(btn.getAttribute('data-fadeout'));
+        btn.className = 'fadeout-btn ' + (val === fadeOutSec ? smOnGold : smOff);
+      });
+
+      // Summary lines
       const tcLabel = tc > 0 ? `${tc}s Title Cards` : 'No Title Cards';
       el.settingsSummaryText.textContent = `${auto ? 'Auto-Advance' : 'Pause Between'} • ${tcLabel}`;
+
+      // Present Mode effects badge
+      const badges = [];
+      if (guess) badges.push(`Guess Mode: ${revealSec}s fade-in`);
+      if (fadeOutSec > 0) badges.push(`${fadeOutSec}s fade-out`);
+      if (badges.length) {
+        el.presentEffectsPill.textContent = badges.join(' • ');
+        el.presentEffectsPill.classList.remove('hidden');
+      } else {
+        el.presentEffectsPill.classList.add('hidden');
+      }
     }
 
     function renderAll() {
@@ -1752,7 +1969,110 @@
     }
 
     // =======================================================================
-    // PLAYBACK & 200MS TIMESTAMP MONITOR
+    // CURTAIN FADE-IN / FADE-OUT & AUDIO VOLUME ENGINE
+    // =======================================================================
+    function setCurtainOpacity(opacity) {
+      const clamped = Math.min(1, Math.max(0, Number(opacity) || 0));
+      if (clamped <= 0.003) {
+        el.stageCurtain.style.opacity = '0';
+        el.stageCurtain.style.display = 'none';
+      } else {
+        el.stageCurtain.style.display = 'block';
+        el.stageCurtain.style.opacity = clamped.toFixed(3);
+      }
+    }
+
+    function applyPlayerVolume(vol) {
+      const target = Math.max(0, Math.min(100, Math.round(vol)));
+      if (target === lastAppliedVolume) return;
+      if (ytReady && ytPlayer && typeof ytPlayer.setVolume === 'function') {
+        try {
+          ytPlayer.setVolume(target);
+          lastAppliedVolume = target;
+        } catch (e) {}
+      }
+    }
+
+    function restoreVolume() {
+      const target = (baseVolume > 10) ? baseVolume : 100;
+      applyPlayerVolume(target);
+    }
+
+    function revealSingerNow() {
+      singerRevealed = true;
+      setCurtainOpacity(0);
+      renderHeader();
+      updatePlayButtons();
+    }
+
+    function stopClipTest(pauseVideo = true, toastMsg = '') {
+      isTestingClip = false;
+      testIncludeGuessFade = false;
+      clipPlaybackArmed = false;
+      clipEndHandled = false;
+      if (pauseVideo && ytReady && ytPlayer) {
+        try { ytPlayer.pauseVideo(); } catch (e) {}
+      }
+      isPlaying = false;
+      setCurtainOpacity(0);
+      restoreVolume();
+      updatePlayButtons();
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    function updateStageEffects(now, hymn, enforceClipBounds) {
+      if (!enforceClipBounds) {
+        setCurtainOpacity(0);
+        restoreVolume();
+        return;
+      }
+
+      let fadeInBlack = 0;
+      let fadeOutBlack = 0;
+
+      // 1. Guess the Singer slow black -> transparent reveal
+      const useGuessFade = state.settings.guessMode
+        && !singerRevealed
+        && (mode === 'present' || (mode === 'edit' && testIncludeGuessFade));
+
+      if (useGuessFade) {
+        const revealSec = Math.max(1, Number(state.settings.revealSeconds) || 15);
+        if (!clipPlaybackArmed) {
+          fadeInBlack = 1;
+        } else {
+          const elapsed = Math.max(0, now - hymn.startSec);
+          if (elapsed >= revealSec) {
+            fadeInBlack = 0;
+            singerRevealed = true;
+            renderHeader();
+            updatePlayButtons();
+          } else {
+            fadeInBlack = 1 - (elapsed / revealSec);
+          }
+        }
+      }
+
+      // 2. Smooth video & audio fade-out over the last N seconds
+      const fadeOutSec = Math.max(0, Number(state.settings.fadeOutSeconds ?? 3));
+      if (clipPlaybackArmed && fadeOutSec > 0 && hymn.endSec > hymn.startSec) {
+        const remaining = hymn.endSec - now;
+        if (remaining <= fadeOutSec) {
+          const t = Math.min(1, Math.max(0, remaining / fadeOutSec)); // 1 -> 0
+          fadeOutBlack = 1 - t; // 0 -> 1
+          // Ease-out volume curve sounds natural to human ears (desktop browsers)
+          applyPlayerVolume(baseVolume * t * t);
+        } else {
+          restoreVolume();
+        }
+      } else {
+        restoreVolume();
+      }
+
+      setCurtainOpacity(Math.max(fadeInBlack, fadeOutBlack));
+    }
+
+    // =======================================================================
+    // PLAYBACK & 50MS TIMESTAMP / FADE MONITOR
     // =======================================================================
     function startPolling() {
       if (pollTimer) clearInterval(pollTimer);
@@ -1760,6 +2080,13 @@
         if (!ytReady || !ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
         const now = ytPlayer.getCurrentTime() || 0;
         const hymn = state.hymns[currentIndex];
+        const playerState = (typeof ytPlayer.getPlayerState === 'function') ? ytPlayer.getPlayerState() : -1;
+        const actuallyPlaying = (playerState === 1) || isPlaying;
+
+        if (playerState === 1 && !isPlaying) {
+          isPlaying = true;
+          updatePlayButtons();
+        }
 
         if (videoDuration <= 0) updateDurationFromPlayer();
 
@@ -1777,29 +2104,64 @@
           el.presentTime.textContent = `${formatTime(Math.min(elapsed, clipLen))} / ${formatTime(clipLen)}`;
         }
 
-        // Stop at End Time in Present Mode OR while Testing a Clip in Edit Mode
-        const shouldStopAtEnd = (mode === 'present' && hasStarted && overlayState === 'none')
+        const enforceClipBounds = (mode === 'present' && hasStarted && overlayState === 'none')
           || (mode === 'edit' && isTestingClip);
 
-        if (isPlaying && shouldStopAtEnd && hymn.endSec > hymn.startSec && now >= hymn.endSec) {
+        // Arm clip-end guard once YouTube has actually seeked into the clip
+        // (Prevents stale getCurrentTime() from a previous position > endSec from misfiring!)
+        if (enforceClipBounds && !clipPlaybackArmed && !clipEndHandled) {
+          const inClipWindow = (now < hymn.endSec - 0.15) || (hymn.endSec - hymn.startSec <= 1);
+          const timedOutGuard = (performance.now() - clipPlaybackStartedAt) > 1500;
+          if (actuallyPlaying && (inClipWindow || timedOutGuard)) {
+            clipPlaybackArmed = true;
+          }
+        }
+
+        // Update Guess the Singer fade-in & end-of-clip video/audio fade-out
+        updateStageEffects(now, hymn, enforceClipBounds);
+
+        // Reliably stop at End Time in Present Mode OR while Testing a Clip in Edit Mode
+        if (enforceClipBounds && clipPlaybackArmed && !clipEndHandled && actuallyPlaying && hymn.endSec > hymn.startSec && now >= hymn.endSec) {
+          clipEndHandled = true;
+          const fadeOutSec = Math.max(0, Number(state.settings.fadeOutSeconds ?? 3));
+          if (fadeOutSec > 0) {
+            setCurtainOpacity(1);
+            applyPlayerVolume(0);
+          }
           try { ytPlayer.pauseVideo(); } catch (e) {}
+
           if (mode === 'edit') {
             isTestingClip = false;
+            testIncludeGuessFade = false;
+            clipPlaybackArmed = false;
             isPlaying = false;
             updatePlayButtons();
             showToast('Stopped at End Time (' + formatTime(hymn.endSec) + ')!');
+            // Lift the black curtain & restore volume shortly after stopping the test
+            setTimeout(() => {
+              if (!isTestingClip && mode === 'edit') {
+                setCurtainOpacity(0);
+                restoreVolume();
+              }
+            }, 650);
           } else {
             handleClipComplete();
           }
         }
-      }, 200);
+      }, 50);
     }
 
     function selectHymnInEdit(index) {
       if (index < 0 || index >= state.hymns.length) return;
       currentIndex = index;
       isTestingClip = false;
+      testIncludeGuessFade = false;
+      clipPlaybackArmed = false;
+      clipEndHandled = false;
+      singerRevealed = false;
       videoDuration = 0;
+      setCurtainOpacity(0);
+      restoreVolume();
       el.editVideoDuration.textContent = '/ --:--';
       setOverlay('none');
       renderAll();
@@ -1808,6 +2170,7 @@
       if (ytReady && ytPlayer) {
         try {
           ytPlayer.cueVideoById({ videoId: hymn.videoId, startSeconds: hymn.startSec });
+          loadedVideoId = hymn.videoId;
           el.editLiveTime.textContent = formatTime(hymn.startSec);
         } catch (e) {
           mountYouTubePlayer(hymn.videoId, hymn.startSec, false);
@@ -1823,16 +2186,28 @@
       videoDuration = 0;
       try {
         ytPlayer.cueVideoById({ videoId: hymn.videoId, startSeconds: hymn.startSec });
+        loadedVideoId = hymn.videoId;
       } catch (e) {
         mountYouTubePlayer(hymn.videoId, hymn.startSec, false);
       }
     }
 
-    function loadAndPlayCurrentVideo(startSec) {
+    function loadAndPlayCurrentVideo(startSec, enforceBounds = false) {
       setOverlay('none');
       const hymn = state.hymns[currentIndex];
       const start = Math.max(0, Number(startSec) || 0);
       el.presentStatus.textContent = 'Starting video...';
+
+      // Reset clip guard & volume before playback starts
+      clipPlaybackArmed = false;
+      clipEndHandled = false;
+      clipPlaybackStartedAt = performance.now();
+      restoreVolume();
+
+      // If Guess the Singer fade-in is active, pull black curtain down immediately before video appears!
+      const useGuessFade = enforceBounds && state.settings.guessMode && !singerRevealed
+        && (mode === 'present' || (mode === 'edit' && testIncludeGuessFade));
+      setCurtainOpacity(useGuessFade ? 1 : 0);
 
       if (!ytReady || !ytPlayer) {
         mountYouTubePlayer(hymn.videoId, start, true);
@@ -1840,12 +2215,19 @@
       }
 
       try {
-        // Keep synchronous inside user click gesture for iPad Safari
-        ytPlayer.loadVideoById({
-          videoId: hymn.videoId,
-          startSeconds: start
-        });
-        ytPlayer.playVideo();
+        // Fast seek when already playing/paused on the same video; loadVideoById if cued/unstarted/changed
+        const ps = (typeof ytPlayer.getPlayerState === 'function') ? ytPlayer.getPlayerState() : -1;
+        if (loadedVideoId === hymn.videoId && (ps === 1 || ps === 2 || ps === 3) && typeof ytPlayer.seekTo === 'function') {
+          ytPlayer.seekTo(start, true);
+          ytPlayer.playVideo();
+        } else {
+          ytPlayer.loadVideoById({
+            videoId: hymn.videoId,
+            startSeconds: start
+          });
+          loadedVideoId = hymn.videoId;
+          ytPlayer.playVideo();
+        }
       } catch (err) {
         mountYouTubePlayer(hymn.videoId, start, true);
       }
@@ -1857,7 +2239,12 @@
       currentIndex = index;
       hasStarted = true;
       isTestingClip = false;
+      testIncludeGuessFade = false;
+      singerRevealed = false;
+      clipPlaybackArmed = false;
+      clipEndHandled = false;
       videoDuration = 0;
+      restoreVolume();
       renderAll();
 
       const hymn = state.hymns[currentIndex];
@@ -1875,7 +2262,7 @@
       if (mode === 'present' && !skipTitleCard && tcSecs > 0) {
         startTitleCard(hymn, tcSecs);
       } else {
-        loadAndPlayCurrentVideo(hymn.startSec);
+        loadAndPlayCurrentVideo(hymn.startSec, true);
       }
     }
 
@@ -1883,7 +2270,7 @@
       try { if (ytReady && ytPlayer) ytPlayer.pauseVideo(); } catch (e) {}
       el.tcNumber.textContent = `Hymn ${currentIndex + 1} of ${state.hymns.length}`;
       el.tcTitle.textContent = hymn.title;
-      el.tcArtist.textContent = hymn.artist;
+      el.tcArtist.textContent = state.settings.guessMode ? "Who's Singing?" : hymn.artist;
       el.tcSection.textContent = hymn.section;
       el.tcCountdown.textContent = String(seconds);
       setOverlay('titleCard');
@@ -1895,7 +2282,7 @@
         rem -= 1;
         if (rem <= 0) {
           clearTitleCardTimer();
-          loadAndPlayCurrentVideo(hymn.startSec);
+          loadAndPlayCurrentVideo(hymn.startSec, true);
         } else {
           el.tcCountdown.textContent = String(rem);
         }
@@ -1911,10 +2298,13 @@
 
     function handleClipComplete() {
       isPlaying = false;
+      clipPlaybackArmed = false;
       el.presentProgress.style.width = '100%';
+      restoreVolume();
       updatePlayButtons();
 
       if (currentIndex >= state.hymns.length - 1) {
+        setCurtainOpacity(0);
         setOverlay('end');
         el.presentStatus.textContent = 'Presentation complete';
         updatePlayButtons();
@@ -1924,9 +2314,12 @@
       if (state.settings.autoAdvance) {
         playHymnAt(currentIndex + 1, false);
       } else {
+        setCurtainOpacity(0);
         const next = state.hymns[currentIndex + 1];
         el.betweenTitle.textContent = next.title;
-        el.betweenSubtitle.textContent = `${next.artist} • ${next.section}`;
+        el.betweenSubtitle.textContent = state.settings.guessMode
+          ? `Mystery Singer • ${next.section}`
+          : `${next.artist} • ${next.section}`;
         setOverlay('pausedBetween');
         el.presentStatus.textContent = `Ready for Hymn ${currentIndex + 2}`;
         updatePlayButtons();
@@ -1945,7 +2338,7 @@
         }
         if (overlayState === 'titleCard') {
           clearTitleCardTimer();
-          loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec);
+          loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec, true);
           return;
         }
         if (overlayState === 'pausedBetween') {
@@ -1960,6 +2353,7 @@
 
     function scrubBy(deltaSec) {
       if (!ytReady || !ytPlayer) return;
+      if (isTestingClip) stopClipTest(false);
       const now = ytPlayer.getCurrentTime?.() || 0;
       const next = Math.max(0, now + deltaSec);
       ytPlayer.seekTo(next, true);
@@ -2072,11 +2466,12 @@
     });
 
     // Present Mode & Overlays
+    el.btnRevealNow.addEventListener('click', revealSingerNow);
     el.btnOverlayStart.addEventListener('click', () => playHymnAt(currentIndex, false));
     el.btnPrimaryPlay.addEventListener('click', togglePlayPause);
     el.btnPrev.addEventListener('click', () => { if (currentIndex > 0) playHymnAt(currentIndex - 1, false); });
     el.btnNext.addEventListener('click', () => { if (currentIndex < state.hymns.length - 1) playHymnAt(currentIndex + 1, false); });
-    el.btnSkipTc.addEventListener('click', () => { clearTitleCardTimer(); loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec); });
+    el.btnSkipTc.addEventListener('click', () => { clearTitleCardTimer(); loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec, true); });
     el.btnBetweenNext.addEventListener('click', () => playHymnAt(currentIndex + 1, false));
     el.btnBetweenReplay.addEventListener('click', () => playHymnAt(currentIndex, true));
     el.btnPlayAgain.addEventListener('click', () => playHymnAt(0, false));
@@ -2118,7 +2513,7 @@
       const hymn = state.hymns[currentIndex];
       const total = Math.max(videoDuration, hymn.endSec + 15, 60);
       const target = Math.floor(ratio * total);
-      isTestingClip = false;
+      if (isTestingClip) stopClipTest(false);
       ytPlayer.seekTo(target, true);
       el.editLiveTime.textContent = formatTime(target);
       updateTimelineVisuals(target);
@@ -2130,7 +2525,10 @@
     el.btnScrubFwd1.addEventListener('click', () => scrubBy(1));
     el.btnScrubFwd5.addEventListener('click', () => scrubBy(5));
     el.btnScrubPlay.addEventListener('click', () => {
-      isTestingClip = false;
+      if (isTestingClip) {
+        stopClipTest(true);
+        return;
+      }
       togglePlayPause();
     });
 
@@ -2160,25 +2558,34 @@
         return;
       }
       hymn.endSec = now;
-      try { ytPlayer.pauseVideo(); } catch (e) {}
+      if (isTestingClip) stopClipTest(true);
+      else try { ytPlayer.pauseVideo(); } catch (e) {}
       renderAll();
       saveState(false);
       showToast('End set to ' + formatTime(hymn.endSec) + '!');
     });
 
-    // Quick Preview Helpers (Play from Start / Check Last 5 Seconds)
+    // Quick Preview Helpers (Play from Start / Check Last 5 Seconds — both stop cleanly at End Time!)
     el.btnJumpStart.addEventListener('click', () => {
-      isTestingClip = false;
       const hymn = state.hymns[currentIndex];
-      loadAndPlayCurrentVideo(hymn.startSec);
-      showToast('Playing from Start (' + formatTime(hymn.startSec) + ')');
+      isTestingClip = true;
+      testIncludeGuessFade = false;
+      singerRevealed = true;
+      updatePlayButtons();
+      loadAndPlayCurrentVideo(hymn.startSec, true);
+      showToast(`Playing from Start (${formatTime(hymn.startSec)} → ${formatTime(hymn.endSec)})`);
     });
 
     el.btnCheckEnding.addEventListener('click', () => {
-      isTestingClip = true;
       const hymn = state.hymns[currentIndex];
-      const previewStart = Math.max(hymn.startSec, hymn.endSec - 5);
-      loadAndPlayCurrentVideo(previewStart);
+      const fadeOutSec = Math.max(0, Number(state.settings.fadeOutSeconds ?? 3));
+      const lookback = Math.max(5, fadeOutSec + 2);
+      const previewStart = Math.max(hymn.startSec, hymn.endSec - lookback);
+      isTestingClip = true;
+      testIncludeGuessFade = false;
+      singerRevealed = true;
+      updatePlayButtons();
+      loadAndPlayCurrentVideo(previewStart, true);
       showToast(`Checking ending: ${formatTime(previewStart)} → ${formatTime(hymn.endSec)}`);
     });
 
@@ -2214,11 +2621,18 @@
       saveState(false);
     });
 
-    // Step 3: Test My Clip & Mark Done + Advance to Next
+    // Step 3: Test My Clip (stops reliably at End Time, previews Guess Mode & Fade-Out!)
     el.btnTestClip.addEventListener('click', () => {
-      isTestingClip = true;
+      if (isTestingClip) {
+        stopClipTest(true, 'Stopped clip test');
+        return;
+      }
       const hymn = state.hymns[currentIndex];
-      loadAndPlayCurrentVideo(hymn.startSec);
+      isTestingClip = true;
+      testIncludeGuessFade = Boolean(state.settings.guessMode);
+      singerRevealed = !state.settings.guessMode;
+      updatePlayButtons();
+      loadAndPlayCurrentVideo(hymn.startSec, true);
       showToast(`Testing ${formatTime(hymn.startSec)} → ${formatTime(hymn.endSec)}`);
     });
 
@@ -2237,6 +2651,50 @@
       }
     });
 
+    // Show Effects: Guess the Singer Mode & Fade-Out
+    el.btnToggleGuess.addEventListener('click', () => {
+      state.settings.guessMode = !state.settings.guessMode;
+      renderAll();
+      saveState(false);
+      showToast(state.settings.guessMode
+        ? `Guess the Singer ON (${state.settings.revealSeconds}s fade-in)`
+        : 'Guess the Singer OFF');
+    });
+
+    function setRevealSeconds(val) {
+      const n = Math.max(1, Math.min(120, Math.round(Number(val) || 15)));
+      state.settings.revealSeconds = n;
+      renderSettingsCard();
+      renderHeader();
+      saveState(false);
+    }
+
+    el.inputRevealSec.addEventListener('change', () => setRevealSeconds(el.inputRevealSec.value));
+    document.querySelectorAll('.reveal-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setRevealSeconds(btn.getAttribute('data-reveal'));
+        showToast(`Reveal fade-in set to ${state.settings.revealSeconds}s`);
+      });
+    });
+
+    function setFadeOutSeconds(val) {
+      const raw = Number(val);
+      const n = isNaN(raw) ? 3 : Math.max(0, Math.min(20, Math.round(raw)));
+      state.settings.fadeOutSeconds = n;
+      renderSettingsCard();
+      saveState(false);
+    }
+
+    el.inputFadeoutSec.addEventListener('change', () => setFadeOutSeconds(el.inputFadeoutSec.value));
+    document.querySelectorAll('.fadeout-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setFadeOutSeconds(btn.getAttribute('data-fadeout'));
+        showToast(state.settings.fadeOutSeconds > 0
+          ? `End fade-out set to ${state.settings.fadeOutSeconds}s`
+          : 'End fade-out turned Off');
+      });
+    });
+
     // Swap Video & Notes
     el.btnLoadVideo.addEventListener('click', () => {
       const id = extractVideoId(el.inputYtUrl.value);
@@ -2247,9 +2705,13 @@
       state.hymns[currentIndex].videoId = id;
       el.inputYtUrl.value = id;
       isTestingClip = false;
+      testIncludeGuessFade = false;
+      loadedVideoId = '';
+      setCurtainOpacity(0);
+      restoreVolume();
       renderAll();
       saveState(false);
-      loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec);
+      loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec, false);
       showToast('Loaded new video!');
     });
 
