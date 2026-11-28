@@ -107,12 +107,17 @@
     <!-- TOP BAR: SAVE STATUS + SHARE + MODE TOGGLE                          -->
     <!-- =================================================================== -->
     <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3.5 shrink-0">
-      <!-- Left: Local Save Status & Share Button -->
+      <!-- Left: Live Cloud Sync Status & Share Button -->
       <div class="flex items-center gap-2">
-        <span id="sync-pill" class="inline-flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-full text-xs sm:text-sm font-semibold bg-sanctuary-surface border border-sanctuary-border text-sanctuary-muted" title="Saved in this browser. Tap Share to send changes to another device.">
+        <button
+          id="sync-pill"
+          type="button"
+          class="inline-flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-full text-xs sm:text-sm font-semibold bg-sanctuary-surface hover:bg-sanctuary-elevated border border-sanctuary-border text-sanctuary-muted transition-colors active:scale-95"
+          title="Tap to set up live Firebase Cloud Sync across devices"
+        >
           <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
           <span id="sync-text">Saved on this device</span>
-        </span>
+        </button>
 
         <button
           id="btn-open-share"
@@ -122,7 +127,7 @@
           <svg class="w-4 h-4 text-sanctuary-gold shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
           </svg>
-          <span>Share</span>
+          <span>Sync &amp; Share</span>
         </button>
       </div>
 
@@ -213,6 +218,30 @@
 
             <!-- Empty mount point: YT.Player creates the iframe cleanly here (no src race condition) -->
             <div id="yt-player-host" class="w-full h-full"></div>
+
+            <!-- LOCAL VIDEO / AUDIO PLAYER (Zero Ads, Full 4x Speed, Works Offline) -->
+            <video
+              id="local-video"
+              class="hidden w-full h-full object-contain bg-black"
+              playsinline
+              controls
+            ></video>
+
+            <!-- Warm Audio-Only Stage Card (Shown behind controls when a local MP3/M4A/WAV is playing) -->
+            <div
+              id="local-audio-badge"
+              class="hidden pointer-events-none absolute inset-0 z-[5] bg-gradient-to-b from-sanctuary-surface to-sanctuary-bg flex flex-col items-center justify-center text-center p-6"
+            >
+              <div class="w-16 h-16 rounded-full bg-sanctuary-gold/15 border-2 border-sanctuary-gold/50 flex items-center justify-center mb-3 text-sanctuary-gold text-3xl" aria-hidden="true">
+                &#9835;
+              </div>
+              <div id="local-audio-title" class="text-lg sm:text-2xl font-extrabold text-sanctuary-cream max-w-md truncate">
+                Local Audio Clip
+              </div>
+              <div id="local-audio-filename" class="text-xs sm:text-sm text-sanctuary-muted font-mono mt-1 max-w-md truncate">
+                audio.mp3
+              </div>
+            </div>
 
             <!-- DYNAMIC BLACK CURTAIN (Guess the Singer fade-in & end-of-clip fade-out) -->
             <div
@@ -505,6 +534,20 @@
         <!-- ================================================================= -->
         <section id="view-present" class="hidden mt-3.5 sm:mt-4 flex flex-col gap-3.5 sm:gap-4">
 
+          <!-- Fast-Speed Testing Safety Banner (Prevents accidentally presenting at 3x/4x!) -->
+          <div id="present-speed-banner" class="hidden rounded-2xl bg-amber-500/20 border-2 border-amber-400/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span id="present-speed-banner-text" class="text-sm sm:text-base font-extrabold text-amber-200">
+              &#9889; Rehearsal Speed: 3x
+            </span>
+            <button
+              id="btn-reset-speed"
+              type="button"
+              class="px-4 py-2 min-h-[42px] rounded-xl bg-amber-400 hover:bg-amber-300 text-sanctuary-bg font-extrabold text-xs sm:text-sm active:scale-95"
+            >
+              Reset to Normal (1x)
+            </button>
+          </div>
+
           <!-- Guess the Singer Early Reveal Button (Shown ONLY while revealing in Present Mode) -->
           <button
             id="btn-reveal-now"
@@ -602,6 +645,16 @@
             <strong class="text-sanctuary-muted">&larr; / &rarr;</strong> Previous/Next &bull;
             <strong class="text-sanctuary-muted">F</strong> Full Screen
           </p>
+
+          <!-- Compact Test Speed Bar in Present Mode (for quick 3x/4x full-show rehearsals) -->
+          <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+            <span class="text-xs font-bold text-sanctuary-muted mr-1">Test Speed:</span>
+            <button data-speed="1" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">1x</button>
+            <button data-speed="1.5" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">1.5x</button>
+            <button data-speed="2" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">2x</button>
+            <button data-speed="3" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">3x</button>
+            <button data-speed="4" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">4x</button>
+          </div>
         </section>
       </div>
 
@@ -713,6 +766,75 @@
               <button data-fadeout="3" type="button" class="fadeout-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">3s</button>
               <button data-fadeout="5" type="button" class="fadeout-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">5s</button>
               <button data-fadeout="8" type="button" class="fadeout-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">8s</button>
+            </div>
+          </div>
+
+          <!-- Fast Rehearsal / Test Playback Speed (1x - 4x) -->
+          <div class="pt-3 border-t border-sanctuary-border space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs sm:text-sm font-bold text-sanctuary-cream">
+                  &#9889; Test Play Speed
+                </div>
+                <p id="speed-cap-note" class="text-[11px] text-sanctuary-muted">
+                  Local files support up to 4x; YouTube caps at 2x (title cards scale up to 4x)
+                </p>
+              </div>
+              <span id="speed-active-badge" class="px-2.5 py-1 rounded-lg bg-sanctuary-bg border border-sanctuary-border font-mono text-xs font-extrabold text-sanctuary-gold shrink-0">
+                1x
+              </span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5">
+              <button data-speed="1" type="button" class="speed-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">1x</button>
+              <button data-speed="1.5" type="button" class="speed-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">1.5x</button>
+              <button data-speed="2" type="button" class="speed-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">2x</button>
+              <button data-speed="3" type="button" class="speed-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">3x</button>
+              <button data-speed="4" type="button" class="speed-btn min-h-[42px] rounded-xl text-xs sm:text-sm font-bold border transition-colors">4x</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Local Video / Audio Files Card (Zero Ads, Works Offline, Full 4x Speed) -->
+        <div class="bg-sanctuary-surface rounded-2xl p-4 border-2 border-emerald-400/35 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-sanctuary-cream">
+                &#128193; Local Video / Audio Files (Zero Ads)
+              </h2>
+              <p class="text-xs text-sanctuary-muted mt-0.5">
+                Play your own MP4/MOV/MP3 files for ad-free church playback &amp; 4x testing.
+              </p>
+            </div>
+            <span id="local-files-count" class="shrink-0 px-2.5 py-1 rounded-full text-xs font-extrabold bg-sanctuary-bg text-sanctuary-muted border border-sanctuary-border">
+              0 Local
+            </span>
+          </div>
+
+          <!-- Active Hymn Local File Controls -->
+          <div class="bg-sanctuary-bg rounded-xl p-3 border border-sanctuary-border space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span id="local-active-status" class="text-xs sm:text-sm font-semibold text-sanctuary-muted truncate">
+                Hymn 1: Using YouTube
+              </span>
+              <button
+                id="btn-clear-local-file"
+                type="button"
+                class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-xs font-bold border border-rose-400/40"
+              >
+                Use YouTube
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="cursor-pointer flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[46px] rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/45 font-bold text-xs sm:text-sm text-center active:scale-95 transition-transform">
+                <span>Attach File for This Hymn</span>
+                <input id="input-local-file" type="file" accept="video/*,audio/*" class="hidden" />
+              </label>
+
+              <label class="cursor-pointer flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[46px] rounded-xl bg-sanctuary-elevated hover:bg-sanctuary-border text-sanctuary-cream border border-sanctuary-border font-bold text-xs sm:text-sm text-center active:scale-95 transition-transform">
+                <span>Load Multiple (Auto-Match)</span>
+                <input id="input-local-batch" type="file" accept="video/*,audio/*" multiple class="hidden" />
+              </label>
             </div>
           </div>
         </div>
@@ -860,8 +982,8 @@
     <div class="bg-sanctuary-surface border-2 border-sanctuary-border rounded-3xl w-full max-w-xl max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden">
       <div class="flex items-center justify-between px-5 py-4 border-b border-sanctuary-border">
         <div>
-          <h2 class="text-xl sm:text-2xl font-extrabold text-sanctuary-cream">Share Presentation</h2>
-          <p class="text-sm text-sanctuary-muted">Send your clip times by link or export a standalone file</p>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-sanctuary-cream">Cloud Sync &amp; Share</h2>
+          <p class="text-sm text-sanctuary-muted">Auto-sync iPad &amp; laptop live via Firebase, or send a link</p>
         </div>
         <button id="btn-close-share" type="button" class="px-4 py-2 min-h-[48px] rounded-xl bg-sanctuary-elevated hover:bg-sanctuary-border text-sanctuary-cream font-bold text-sm">
           Done
@@ -869,6 +991,66 @@
       </div>
 
       <div class="p-5 overflow-y-auto space-y-5">
+        <!-- LIVE FIREBASE CLOUD SYNC PANEL -->
+        <div class="bg-sanctuary-bg border-2 border-emerald-400/40 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-base font-extrabold text-sanctuary-cream">&#9729;&#65039; Live Cloud Sync (Firebase)</div>
+              <p id="firebase-status-text" class="text-xs sm:text-sm text-sanctuary-muted mt-0.5">
+                Not connected yet. Paste your free Firebase Realtime Database URL to auto-sync iPad &amp; laptop.
+              </p>
+            </div>
+            <span id="firebase-status-badge" class="shrink-0 px-2.5 py-1 rounded-full text-xs font-extrabold bg-sanctuary-surface text-sanctuary-muted border border-sanctuary-border">
+              Off
+            </span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              id="input-firebase-url"
+              type="url"
+              placeholder="https://your-project-default-rtdb.firebaseio.com"
+              class="flex-1 px-3.5 py-3 min-h-[48px] rounded-xl bg-sanctuary-surface border border-sanctuary-border text-sanctuary-cream text-base font-mono focus:outline-none focus:border-emerald-400"
+            />
+            <button
+              id="btn-connect-firebase"
+              type="button"
+              class="px-5 py-3 min-h-[48px] rounded-xl bg-emerald-400 hover:bg-emerald-300 text-sanctuary-bg font-extrabold text-sm sm:text-base shrink-0 active:scale-95"
+            >
+              Connect
+            </button>
+          </div>
+
+          <div id="firebase-connected-actions" class="hidden flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button
+              id="btn-sync-now"
+              type="button"
+              class="px-4 py-2 min-h-[42px] rounded-xl bg-sanctuary-surface hover:bg-sanctuary-elevated text-emerald-300 font-bold text-xs sm:text-sm border border-emerald-400/40"
+            >
+              Pull Latest from Cloud
+            </button>
+            <button
+              id="btn-disconnect-firebase"
+              type="button"
+              class="px-4 py-2 min-h-[42px] rounded-xl bg-sanctuary-surface hover:bg-rose-500/20 text-rose-200 font-bold text-xs sm:text-sm border border-rose-400/35"
+            >
+              Disconnect
+            </button>
+          </div>
+
+          <details class="text-xs text-sanctuary-muted">
+            <summary class="cursor-pointer font-bold text-sanctuary-gold hover:underline select-none">
+              How to get a free Firebase Database URL (1 minute)
+            </summary>
+            <ol class="mt-2 space-y-1 list-decimal list-inside leading-relaxed">
+              <li>Go to <strong>console.firebase.google.com</strong> &rarr; Create project (free Spark plan).</li>
+              <li>In the left menu click <strong>Build &rarr; Realtime Database &rarr; Create Database</strong>.</li>
+              <li>Choose <strong>Start in test mode</strong> (allows read/write without login).</li>
+              <li>Copy the <code class="font-mono text-sanctuary-cream">https://...-default-rtdb.firebaseio.com</code> URL and paste it above (or send it to me to bake in permanently!).</li>
+            </ol>
+          </details>
+        </div>
+
         <!-- CASE A: Sandboxed / file:// Notice -->
         <div id="share-sandbox-panel" class="hidden bg-sanctuary-gold/10 border-2 border-sanctuary-gold/45 rounded-2xl p-4 space-y-2.5">
           <div class="text-sanctuary-gold font-extrabold text-base">
@@ -979,6 +1161,9 @@
     // Capture pristine HTML BEFORE YouTube creates an iframe inside #yt-player-host
     const PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
     const STORAGE_KEY = 'church_hymn_montage_v1';
+    const FIREBASE_URL_KEY = 'church_hymn_firebase_url_v1';
+    const DEFAULT_FIREBASE_DB_URL = /*__FIREBASE_URL_START__*/""/*__FIREBASE_URL_END__*/;
+    const CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 10);
 
     // Pre-loaded 10 hymns (exact order, artists, titles, verse rules, and default video IDs)
     const BAKED_DATA = /*__BAKED_DATA_START__*/{
@@ -1018,13 +1203,22 @@
     let testIncludeGuessFade = true;
     let videoDuration = 0;
 
-    // Reliable clip-boundary & fade tracking
+    // Reliable clip-boundary, fade, speed & local-file tracking
     let seekGuardUntil = 0;
     let clipEndHandled = false;
     let loadedVideoId = '';
     let singerRevealed = false;
     let baseVolume = 100;
     let lastAppliedVolume = 100;
+    let playbackSpeed = 1; // Testing speed (1x, 1.5x, 2x, 3x, 4x) — always resets to 1x on page load
+    const localFiles = new Array(10).fill(null); // { url, name, isAudioOnly }
+
+    // Firebase Realtime Database live sync state
+    let firebaseDbUrl = '';
+    let firebaseConnected = false;
+    let firebaseEventSource = null;
+    let firebasePushTimer = null;
+    let firebasePollTimer = null;
 
     let ytApiPromise = null;
     let ytPlayer = null;
@@ -1052,6 +1246,7 @@
       presentHeader: document.getElementById('present-header'),
       stickyPlayerWrap: document.getElementById('sticky-player-wrap'),
 
+      syncPill: document.getElementById('sync-pill'),
       syncDot: document.getElementById('sync-dot'),
       syncText: document.getElementById('sync-text'),
       btnOpenShare: document.getElementById('btn-open-share'),
@@ -1065,6 +1260,10 @@
       headerArtist: document.getElementById('header-hymn-artist'),
 
       ytPlayerHost: document.getElementById('yt-player-host'),
+      localVideo: document.getElementById('local-video'),
+      localAudioBadge: document.getElementById('local-audio-badge'),
+      localAudioTitle: document.getElementById('local-audio-title'),
+      localAudioFilename: document.getElementById('local-audio-filename'),
       stageCurtain: document.getElementById('stage-curtain'),
       overlays: {
         welcome: document.getElementById('overlay-welcome'),
@@ -1100,6 +1299,9 @@
 
       // Present Mode
       viewPresent: document.getElementById('view-present'),
+      presentSpeedBanner: document.getElementById('present-speed-banner'),
+      presentSpeedBannerText: document.getElementById('present-speed-banner-text'),
+      btnResetSpeed: document.getElementById('btn-reset-speed'),
       btnRevealNow: document.getElementById('btn-reveal-now'),
       presentStatus: document.getElementById('present-status'),
       presentEffectsPill: document.getElementById('present-effects-pill'),
@@ -1153,6 +1355,13 @@
       guessRevealControls: document.getElementById('guess-reveal-controls'),
       inputRevealSec: document.getElementById('input-reveal-sec'),
       inputFadeoutSec: document.getElementById('input-fadeout-sec'),
+      speedCapNote: document.getElementById('speed-cap-note'),
+      speedActiveBadge: document.getElementById('speed-active-badge'),
+      localFilesCount: document.getElementById('local-files-count'),
+      localActiveStatus: document.getElementById('local-active-status'),
+      btnClearLocalFile: document.getElementById('btn-clear-local-file'),
+      inputLocalFile: document.getElementById('input-local-file'),
+      inputLocalBatch: document.getElementById('input-local-batch'),
       editActiveSummary: document.getElementById('edit-active-summary'),
       btnSearchLive: document.getElementById('btn-search-live'),
       inputYtUrl: document.getElementById('input-yt-url'),
@@ -1162,9 +1371,16 @@
       btnSetAuto: document.getElementById('btn-set-auto'),
       btnSetPause: document.getElementById('btn-set-pause'),
 
-      // Share Modal
+      // Share & Cloud Sync Modal
       modalShare: document.getElementById('modal-share'),
       btnCloseShare: document.getElementById('btn-close-share'),
+      firebaseStatusText: document.getElementById('firebase-status-text'),
+      firebaseStatusBadge: document.getElementById('firebase-status-badge'),
+      inputFirebaseUrl: document.getElementById('input-firebase-url'),
+      btnConnectFirebase: document.getElementById('btn-connect-firebase'),
+      firebaseConnectedActions: document.getElementById('firebase-connected-actions'),
+      btnSyncNow: document.getElementById('btn-sync-now'),
+      btnDisconnectFirebase: document.getElementById('btn-disconnect-firebase'),
       shareSandboxPanel: document.getElementById('share-sandbox-panel'),
       sharePublicPanel: document.getElementById('share-public-panel'),
       btnNativeShare: document.getElementById('btn-native-share'),
@@ -1312,7 +1528,34 @@
 
     function getShareableUrl() {
       const base = window.location.href.split('#')[0];
-      return `${base}#hymns=${encodeStateToHash(state)}`;
+      let hash = `#hymns=${encodeStateToHash(state)}`;
+      if (firebaseDbUrl) {
+        hash += `&db=${encodeURIComponent(firebaseDbUrl)}`;
+      }
+      return base + hash;
+    }
+
+    function extractDbFromHash(hashStr) {
+      const match = String(hashStr || '').match(/[&#]db=([^&]+)/);
+      if (!match || !match[1]) return '';
+      try {
+        return normalizeFirebaseUrl(decodeURIComponent(match[1]));
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function normalizeFirebaseUrl(raw) {
+      let s = String(raw || '').trim();
+      if (!s) return '';
+      if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+      try {
+        const u = new URL(s);
+        if (!/firebaseio\.com$|firebasedatabase\.app$/i.test(u.hostname)) return '';
+        return u.origin;
+      } catch (e) {
+        return '';
+      }
     }
 
     function copyTextToClipboard(text, successMsg) {
@@ -1395,15 +1638,195 @@
     }
 
     // =======================================================================
-    // STANDALONE PERSISTENCE (LOCALSTORAGE + URL HASH)
+    // PERSISTENCE + LIVE FIREBASE REALTIME DATABASE SYNC (REST + SSE)
     // =======================================================================
+    function renderFirebaseStatus() {
+      if (firebaseDbUrl && firebaseConnected) {
+        el.firebaseStatusBadge.textContent = 'Live';
+        el.firebaseStatusBadge.className = 'shrink-0 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/50';
+        el.firebaseStatusText.textContent = 'Connected! Changes sync live across iPad, laptop, and church computer.';
+        el.firebaseConnectedActions.classList.remove('hidden');
+      } else if (firebaseDbUrl) {
+        el.firebaseStatusBadge.textContent = 'Connecting';
+        el.firebaseStatusBadge.className = 'shrink-0 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-200 border border-amber-400/50';
+        el.firebaseStatusText.textContent = 'Connecting to ' + firebaseDbUrl + '...';
+        el.firebaseConnectedActions.classList.remove('hidden');
+      } else {
+        el.firebaseStatusBadge.textContent = 'Off';
+        el.firebaseStatusBadge.className = 'shrink-0 px-2.5 py-1 rounded-full text-xs font-extrabold bg-sanctuary-surface text-sanctuary-muted border border-sanctuary-border';
+        el.firebaseStatusText.textContent = 'Not connected yet. Paste your free Firebase Realtime Database URL to auto-sync iPad & laptop.';
+        el.firebaseConnectedActions.classList.add('hidden');
+      }
+      if (document.activeElement !== el.inputFirebaseUrl) {
+        el.inputFirebaseUrl.value = firebaseDbUrl;
+      }
+    }
+
+    function applyCloudPayload(payload, fromLiveStream = false) {
+      if (!payload || typeof payload !== 'object') return false;
+      if (fromLiveStream && payload.clientId && payload.clientId === CLIENT_ID) return false;
+      const normalized = normalizeState(payload);
+      if (!normalized) return false;
+      state = normalized;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      if (!isSandboxedPreview()) {
+        try {
+          let hash = '#hymns=' + encodeStateToHash(state);
+          if (firebaseDbUrl) hash += '&db=' + encodeURIComponent(firebaseDbUrl);
+          window.history.replaceState(null, '', hash);
+        } catch (e) {}
+      }
+      renderAll();
+      if (fromLiveStream) {
+        showToast('Synced live update from another device!');
+      }
+      return true;
+    }
+
+    async function pushToFirebase() {
+      if (!firebaseDbUrl) return;
+      setSyncStatus('saving', 'Syncing to cloud...');
+      try {
+        const body = JSON.stringify({
+          settings: state.settings,
+          hymns: state.hymns,
+          updatedAt: Date.now(),
+          clientId: CLIENT_ID
+        });
+        const res = await fetch(firebaseDbUrl + '/hymn_montage.json', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        firebaseConnected = true;
+        setSyncStatus('synced', 'Cloud Synced');
+        renderFirebaseStatus();
+      } catch (err) {
+        setSyncStatus('offline', 'Cloud error (saved locally)');
+      }
+    }
+
+    async function pullFromFirebase(pushLocalIfEmpty = false) {
+      if (!firebaseDbUrl) return false;
+      setSyncStatus('saving', 'Syncing...');
+      try {
+        const res = await fetch(firebaseDbUrl + '/hymn_montage.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        firebaseConnected = true;
+        if (data && applyCloudPayload(data, false)) {
+          setSyncStatus('synced', 'Cloud Synced');
+          renderFirebaseStatus();
+          return true;
+        }
+        if (pushLocalIfEmpty) {
+          await pushToFirebase();
+        } else {
+          setSyncStatus('synced', 'Cloud Synced');
+          renderFirebaseStatus();
+        }
+        return true;
+      } catch (err) {
+        firebaseConnected = false;
+        setSyncStatus('offline', 'Cloud offline (saved locally)');
+        renderFirebaseStatus();
+        return false;
+      }
+    }
+
+    function stopFirebaseListeners() {
+      if (firebaseEventSource) {
+        try { firebaseEventSource.close(); } catch (e) {}
+        firebaseEventSource = null;
+      }
+      if (firebasePollTimer) {
+        clearInterval(firebasePollTimer);
+        firebasePollTimer = null;
+      }
+    }
+
+    async function connectFirebase(rawUrl, persistUrl = true) {
+      const clean = normalizeFirebaseUrl(rawUrl);
+      if (!clean) {
+        showToast('Enter a valid Firebase Realtime Database URL (https://...firebaseio.com)');
+        return false;
+      }
+      stopFirebaseListeners();
+      firebaseDbUrl = clean;
+      firebaseConnected = false;
+      if (persistUrl) {
+        try { localStorage.setItem(FIREBASE_URL_KEY, clean); } catch (e) {}
+      }
+      renderFirebaseStatus();
+
+      const ok = await pullFromFirebase(true);
+      if (!ok) {
+        showToast('Could not connect to Firebase. Check Database URL & test-mode rules.');
+        return false;
+      }
+
+      // Live Server-Sent Events stream from Firebase RTDB
+      if (typeof EventSource !== 'undefined') {
+        try {
+          const es = new EventSource(firebaseDbUrl + '/hymn_montage.json');
+          firebaseEventSource = es;
+          es.addEventListener('put', (e) => {
+            try {
+              const msg = JSON.parse(e.data);
+              if (msg && msg.path === '/' && msg.data) {
+                applyCloudPayload(msg.data, true);
+              }
+            } catch (err) {}
+          });
+          es.onerror = () => {
+            // Fallback gentle poll if SSE drops
+            if (!firebasePollTimer && firebaseDbUrl) {
+              firebasePollTimer = setInterval(() => pullFromFirebase(false), 10000);
+            }
+          };
+        } catch (err) {
+          firebasePollTimer = setInterval(() => pullFromFirebase(false), 10000);
+        }
+      } else {
+        firebasePollTimer = setInterval(() => pullFromFirebase(false), 10000);
+      }
+
+      if (!isSandboxedPreview()) {
+        try {
+          window.history.replaceState(null, '', '#hymns=' + encodeStateToHash(state) + '&db=' + encodeURIComponent(firebaseDbUrl));
+        } catch (e) {}
+      }
+      return true;
+    }
+
+    function disconnectFirebase() {
+      stopFirebaseListeners();
+      firebaseDbUrl = '';
+      firebaseConnected = false;
+      try { localStorage.removeItem(FIREBASE_URL_KEY); } catch (e) {}
+      setSyncStatus('synced', 'Saved on this device');
+      renderFirebaseStatus();
+      showToast('Disconnected from Firebase (saved locally)');
+    }
+
     function loadInitialState() {
+      const dbFromHash = extractDbFromHash(window.location.hash);
+      let savedDb = '';
+      try { savedDb = normalizeFirebaseUrl(localStorage.getItem(FIREBASE_URL_KEY) || ''); } catch (e) {}
+      const initialDb = dbFromHash || savedDb || normalizeFirebaseUrl(DEFAULT_FIREBASE_DB_URL);
+      if (initialDb) {
+        firebaseDbUrl = initialDb;
+        try { localStorage.setItem(FIREBASE_URL_KEY, initialDb); } catch (e) {}
+      }
+
       const fromHash = decodeStateFromHash(window.location.hash);
       if (fromHash) {
         state = fromHash;
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         setSyncStatus('synced', 'Loaded from link');
         showToast('Loaded shared playlist!');
+        renderFirebaseStatus();
         return;
       }
 
@@ -1413,7 +1836,8 @@
           const fromLocal = normalizeState(JSON.parse(raw));
           if (fromLocal) {
             state = fromLocal;
-            setSyncStatus('synced', 'Saved on device');
+            setSyncStatus('synced', 'Saved on this device');
+            renderFirebaseStatus();
             return;
           }
         }
@@ -1421,6 +1845,7 @@
 
       state = JSON.parse(JSON.stringify(BAKED_DATA));
       setSyncStatus('synced', 'Saved on this device');
+      renderFirebaseStatus();
     }
 
     function saveState(showNotice = false) {
@@ -1430,21 +1855,33 @@
 
       if (!isSandboxedPreview()) {
         try {
-          window.history.replaceState(null, '', '#hymns=' + encodeStateToHash(state));
+          let hash = '#hymns=' + encodeStateToHash(state);
+          if (firebaseDbUrl) hash += '&db=' + encodeURIComponent(firebaseDbUrl);
+          window.history.replaceState(null, '', hash);
         } catch (e) {}
       }
 
-      setSyncStatus('synced', 'Saved on this device');
-      if (showNotice) showToast('Saved on this device! Tap Share to send to another device.');
+      if (firebaseDbUrl) {
+        setSyncStatus('saving', 'Syncing...');
+        clearTimeout(firebasePushTimer);
+        firebasePushTimer = setTimeout(() => pushToFirebase(), 350);
+      } else {
+        setSyncStatus('synced', 'Saved on this device');
+      }
+      if (showNotice) showToast(firebaseDbUrl ? 'Saved & synced to cloud!' : 'Saved on this device! Set up Cloud Sync or Share to send.');
     }
 
     window.addEventListener('hashchange', () => {
+      const dbFromHash = extractDbFromHash(window.location.hash);
+      if (dbFromHash && dbFromHash !== firebaseDbUrl) {
+        connectFirebase(dbFromHash, true);
+      }
       const fromHash = decodeStateFromHash(window.location.hash);
       if (fromHash) {
         state = fromHash;
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         renderAll();
-        if (ytReady) cueCurrentHymnInPlayer();
+        if (ytReady || isLocalActive()) cueCurrentHymnInPlayer();
         setSyncStatus('synced', 'Loaded from link');
         showToast('Loaded shared playlist!');
       }
@@ -1535,6 +1972,7 @@
       } catch (e) {}
 
       updateDurationFromPlayer();
+      mediaSetPlaybackRate(playbackSpeed);
       startPolling();
 
       if (pendingAction) {
@@ -1545,22 +1983,23 @@
     }
 
     function updateDurationFromPlayer() {
-      if (!ytReady || !ytPlayer || typeof ytPlayer.getDuration !== 'function') return;
-      const d = Number(ytPlayer.getDuration()) || 0;
+      const d = mediaGetDuration();
       if (d > 0) {
         videoDuration = d;
         el.editVideoDuration.textContent = '/ ' + formatTime(d);
-        updateTimelineVisuals(ytPlayer.getCurrentTime?.() || 0);
+        updateTimelineVisuals(mediaGetTime());
       } else {
         el.editVideoDuration.textContent = '/ --:--';
       }
     }
 
     function onPlayerStateChange(event) {
+      if (isLocalActive()) return;
       updateDurationFromPlayer();
 
       if (event.data === YT.PlayerState.PLAYING) {
         isPlaying = true;
+        mediaSetPlaybackRate(playbackSpeed);
         if (overlayState === 'error' || overlayState === 'welcome') {
           setOverlay('none');
         }
@@ -1568,12 +2007,11 @@
         // If user clicked YouTube's own Play button in Edit Preview Mode:
         // enforce Start/End bounds & Guess-the-Singer reveal just like Presentation Mode!
         const hymn = state.hymns[currentIndex];
-        const now = (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') ? (ytPlayer.getCurrentTime() || 0) : 0;
+        const now = mediaGetTime();
         const inEditPreview = (mode === 'edit' && editPreviewMode);
 
         if (inEditPreview && performance.now() >= seekGuardUntil) {
           if (clipEndHandled || now >= hymn.endSec - 0.25) {
-            // Replaying after reaching the end -> cleanly restart from Start Time
             clipEndHandled = false;
             singerRevealed = false;
             testIncludeGuessFade = Boolean(state.settings.guessMode);
@@ -1583,7 +2021,6 @@
             return;
           }
           if (now < hymn.startSec - 1) {
-            // Started before clip start -> jump to Start Time
             clipEndHandled = false;
             singerRevealed = false;
             testIncludeGuessFade = Boolean(state.settings.guessMode);
@@ -1592,7 +2029,6 @@
             updatePlayButtons();
             return;
           }
-          // Starting cleanly inside the clip
           clipEndHandled = false;
           isTestingClip = true;
           if (state.settings.guessMode && now <= hymn.startSec + 1.2) {
@@ -1718,7 +2154,7 @@
 
         // Pause playback when entering Present mode if user wasn't already presenting
         if (!hasStarted) {
-          try { if (ytReady && ytPlayer) ytPlayer.pauseVideo(); } catch (e) {}
+          mediaPause();
           setOverlay('welcome');
         }
       }
@@ -1848,10 +2284,25 @@
       const q = encodeURIComponent(`${hymn.artist} ${hymn.title} live`);
       el.btnSearchLive.href = `https://www.youtube.com/results?search_query=${q}`;
 
-      const now = (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function')
-        ? (ytPlayer.getCurrentTime() || 0)
-        : 0;
-      updateTimelineVisuals(now);
+      // Local File Card Status
+      const localCount = localFiles.filter(Boolean).length;
+      el.localFilesCount.textContent = localCount + ' Local';
+      el.localFilesCount.className = localCount > 0
+        ? 'shrink-0 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
+        : 'shrink-0 px-2.5 py-1 rounded-full text-xs font-extrabold bg-sanctuary-bg text-sanctuary-muted border border-sanctuary-border';
+
+      const lf = localFiles[currentIndex];
+      if (lf) {
+        el.localActiveStatus.textContent = `Hymn ${currentIndex + 1}: ${lf.name} (Ad-Free)`;
+        el.localActiveStatus.className = 'text-xs sm:text-sm font-bold text-emerald-300 truncate';
+        el.btnClearLocalFile.classList.remove('hidden');
+      } else {
+        el.localActiveStatus.textContent = `Hymn ${currentIndex + 1}: Using YouTube`;
+        el.localActiveStatus.className = 'text-xs sm:text-sm font-semibold text-sanctuary-muted truncate';
+        el.btnClearLocalFile.classList.add('hidden');
+      }
+
+      updateTimelineVisuals(mediaGetTime());
     }
 
     function renderEditHymnList() {
@@ -1863,6 +2314,7 @@
       el.editHymnList.innerHTML = state.hymns.map((h, i) => {
         const isCurrent = (i === currentIndex);
         const clipLen = Math.max(1, h.endSec - h.startSec);
+        const hasLocal = Boolean(localFiles[i]);
         const borderCls = isCurrent
           ? 'border-sanctuary-gold bg-sanctuary-elevated ring-2 ring-sanctuary-gold/30'
           : 'border-sanctuary-border bg-sanctuary-bg hover:bg-sanctuary-elevated/70';
@@ -1870,6 +2322,10 @@
         const badge = h.ready
           ? '<span class="w-7 h-7 rounded-full bg-emerald-400 text-sanctuary-bg flex items-center justify-center shrink-0 font-extrabold text-sm" title="Done">&#10003;</span>'
           : `<span class="w-7 h-7 rounded-full ${isCurrent ? 'bg-sanctuary-gold text-sanctuary-bg' : 'bg-sanctuary-surface text-sanctuary-muted border border-sanctuary-border'} flex items-center justify-center shrink-0 font-extrabold text-xs">${i + 1}</span>`;
+
+        const localPill = hasLocal
+          ? '<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[10px] font-extrabold uppercase tracking-wide">Local</span>'
+          : '';
 
         return `
           <button
@@ -1879,7 +2335,7 @@
           >
             ${badge}
             <div class="min-w-0 flex-1">
-              <div class="font-bold text-sm sm:text-base text-sanctuary-cream truncate">${escapeHtml(h.title)}</div>
+              <div class="font-bold text-sm sm:text-base text-sanctuary-cream truncate">${escapeHtml(h.title)}${localPill}</div>
               <div class="text-xs text-sanctuary-muted truncate">${escapeHtml(h.artist)} &bull; <span class="text-sky-300">${escapeHtml(h.section)}</span></div>
             </div>
             <div class="text-right shrink-0">
@@ -2012,6 +2468,36 @@
         btn.className = 'fadeout-btn ' + (val === fadeOutSec ? smOnGold : smOff);
       });
 
+      // Test Playback Speed pills (Edit & Present modes)
+      const isFast = playbackSpeed > 1;
+      el.speedActiveBadge.textContent = playbackSpeed + 'x';
+      el.speedActiveBadge.className = isFast
+        ? 'px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/60 font-mono text-xs font-extrabold text-amber-200 shrink-0'
+        : 'px-2.5 py-1 rounded-lg bg-sanctuary-bg border border-sanctuary-border font-mono text-xs font-extrabold text-sanctuary-gold shrink-0';
+
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        const val = Number(btn.getAttribute('data-speed'));
+        const isSmallPresent = btn.closest('#view-present') !== null;
+        if (isSmallPresent) {
+          btn.className = 'speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors ' + (
+            val === playbackSpeed
+              ? 'border-amber-300 bg-amber-400 text-sanctuary-bg font-extrabold'
+              : 'border-sanctuary-border bg-sanctuary-bg text-sanctuary-muted hover:text-sanctuary-cream'
+          );
+        } else {
+          btn.className = 'speed-btn ' + (val === playbackSpeed
+            ? 'min-h-[42px] rounded-xl text-xs sm:text-sm font-extrabold border-2 border-amber-300 bg-amber-400 text-sanctuary-bg transition-colors'
+            : smOff);
+        }
+      });
+
+      // Present Mode Fast-Speed Safety Banner
+      el.presentSpeedBanner.classList.toggle('hidden', !(mode === 'present' && isFast));
+      if (isFast) {
+        const ytNote = (!isLocalActive() && playbackSpeed > 2) ? ' (YouTube plays at 2x max; local files play at full ' + playbackSpeed + 'x)' : '';
+        el.presentSpeedBannerText.textContent = `⚡ Rehearsal Speed: ${playbackSpeed}x${ytNote}`;
+      }
+
       // Summary lines
       const tcLabel = tc > 0 ? `${tc}s Title Cards` : 'No Title Cards';
       el.settingsSummaryText.textContent = `${auto ? 'Auto-Advance' : 'Pause Between'} • ${tcLabel}`;
@@ -2038,6 +2524,196 @@
     }
 
     // =======================================================================
+    // UNIFIED MEDIA LAYER (YOUTUBE + LOCAL VIDEO/AUDIO + 1X-4X PLAY SPEED)
+    // =======================================================================
+    function isLocalActive() {
+      return Boolean(localFiles[currentIndex]);
+    }
+
+    function syncMediaVisibility() {
+      const lf = localFiles[currentIndex];
+      const hymn = state.hymns[currentIndex];
+      if (lf) {
+        // Pause YouTube so it never plays in the background
+        try { if (ytReady && ytPlayer) ytPlayer.pauseVideo(); } catch (e) {}
+        el.ytPlayerHost.classList.add('hidden');
+        el.localVideo.classList.remove('hidden');
+        if (lf.isAudioOnly) {
+          el.localAudioTitle.textContent = hymn.title;
+          el.localAudioFilename.textContent = lf.name;
+          el.localAudioBadge.classList.remove('hidden');
+        } else {
+          el.localAudioBadge.classList.add('hidden');
+        }
+        if (el.localVideo.dataset.loadedUrl !== lf.url) {
+          el.localVideo.src = lf.url;
+          el.localVideo.dataset.loadedUrl = lf.url;
+          el.localVideo.load();
+        }
+      } else {
+        // Pause local video when switching back to YouTube
+        try { el.localVideo.pause(); } catch (e) {}
+        el.localVideo.classList.add('hidden');
+        el.localAudioBadge.classList.add('hidden');
+        el.ytPlayerHost.classList.remove('hidden');
+      }
+    }
+
+    function mediaGetTime() {
+      if (isLocalActive()) {
+        return Number(el.localVideo.currentTime) || 0;
+      }
+      if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+        return Number(ytPlayer.getCurrentTime()) || 0;
+      }
+      return 0;
+    }
+
+    function mediaGetDuration() {
+      if (isLocalActive()) {
+        const d = Number(el.localVideo.duration);
+        return (isFinite(d) && d > 0) ? d : 0;
+      }
+      if (ytReady && ytPlayer && typeof ytPlayer.getDuration === 'function') {
+        return Number(ytPlayer.getDuration()) || 0;
+      }
+      return 0;
+    }
+
+    function mediaIsPlaying() {
+      if (isLocalActive()) {
+        return !el.localVideo.paused && !el.localVideo.ended && el.localVideo.readyState >= 2;
+      }
+      if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
+        return ytPlayer.getPlayerState() === 1;
+      }
+      return false;
+    }
+
+    function mediaIsBuffering() {
+      if (isLocalActive()) {
+        return !el.localVideo.paused && el.localVideo.readyState < 3;
+      }
+      if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
+        return ytPlayer.getPlayerState() === 3;
+      }
+      return false;
+    }
+
+    function mediaPlay() {
+      if (isLocalActive()) {
+        el.localVideo.playbackRate = playbackSpeed;
+        el.localVideo.play().catch(() => {});
+      } else if (ytReady && ytPlayer) {
+        mediaSetPlaybackRate(playbackSpeed);
+        try { ytPlayer.playVideo(); } catch (e) {}
+      }
+    }
+
+    function mediaPause() {
+      if (isLocalActive()) {
+        try { el.localVideo.pause(); } catch (e) {}
+      } else if (ytReady && ytPlayer) {
+        try { ytPlayer.pauseVideo(); } catch (e) {}
+      }
+    }
+
+    function mediaSeek(sec) {
+      const target = Math.max(0, Number(sec) || 0);
+      if (isLocalActive()) {
+        try { el.localVideo.currentTime = target; } catch (e) {}
+      } else if (ytReady && ytPlayer && typeof ytPlayer.seekTo === 'function') {
+        try { ytPlayer.seekTo(target, true); } catch (e) {}
+      }
+    }
+
+    function mediaSetPlaybackRate(speed) {
+      const s = Math.max(0.5, Math.min(4, Number(speed) || 1));
+      if (isLocalActive()) {
+        try { el.localVideo.playbackRate = s; } catch (e) {}
+      }
+      if (ytReady && ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') {
+        // YouTube IFrame API supports up to 2x; clamp cleanly without errors
+        const ytSpeed = Math.min(2, s);
+        try { ytPlayer.setPlaybackRate(ytSpeed); } catch (e) {}
+      }
+    }
+
+    function setPlaybackSpeed(speed) {
+      const s = Math.max(0.5, Math.min(4, Number(speed) || 1));
+      playbackSpeed = s;
+      mediaSetPlaybackRate(s);
+      renderSettingsCard();
+      if (!isLocalActive() && s > 2) {
+        showToast(`Speed ${s}x set! (YouTube caps video at 2x; local files & title cards run at ${s}x)`);
+      } else {
+        showToast(s === 1 ? 'Playback speed reset to Normal (1x)' : `Playback speed set to ${s}x`);
+      }
+    }
+
+    function attachLocalFileToHymn(index, file, switchAndCue = true) {
+      if (!file || index < 0 || index >= state.hymns.length) return;
+      if (localFiles[index] && localFiles[index].url) {
+        try { URL.revokeObjectURL(localFiles[index].url); } catch (e) {}
+      }
+      const isAudioOnly = /^audio\//i.test(file.type) || /\.(mp3|m4a|wav|aac|ogg|flac)$/i.test(file.name);
+      localFiles[index] = {
+        url: URL.createObjectURL(file),
+        name: file.name,
+        isAudioOnly
+      };
+      if (switchAndCue && index === currentIndex) {
+        videoDuration = 0;
+        setOverlay('none');
+        syncMediaVisibility();
+        cueCurrentHymnInPlayer();
+      }
+    }
+
+    function clearLocalFileForHymn(index) {
+      if (index < 0 || index >= state.hymns.length) return;
+      if (localFiles[index] && localFiles[index].url) {
+        try { URL.revokeObjectURL(localFiles[index].url); } catch (e) {}
+      }
+      localFiles[index] = null;
+      if (index === currentIndex) {
+        videoDuration = 0;
+        el.localVideo.removeAttribute('src');
+        el.localVideo.dataset.loadedUrl = '';
+        syncMediaVisibility();
+        cueCurrentHymnInPlayer();
+      }
+      renderAll();
+      showToast(`Hymn ${index + 1} switched back to YouTube`);
+    }
+
+    function matchLocalFileToHymn(filename, usedIndices) {
+      const lower = String(filename || '').toLowerCase();
+      // 1. Leading hymn number (e.g. "01 - Mahalia.mp4", "10_dolly.mp3", "3. Elvis.mov")
+      const numMatch = lower.match(/^\s*0?(10|[1-9])(?:\D|$)/);
+      if (numMatch) {
+        const idx = parseInt(numMatch[1], 10) - 1;
+        if (idx >= 0 && idx < 10 && !usedIndices.has(idx)) return idx;
+      }
+      // 2. Artist or title keyword match
+      for (let i = 0; i < state.hymns.length; i++) {
+        if (usedIndices.has(i)) continue;
+        const h = state.hymns[i];
+        const tokens = (h.artist + ' ' + h.title)
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, ' ')
+          .split(/\s+/)
+          .filter(t => t.length >= 4 && !['what', 'have', 'take', 'hand', 'when', 'with', 'this', 'that'].includes(t));
+        if (tokens.some(tok => lower.includes(tok))) return i;
+      }
+      // 3. Next open hymn slot
+      for (let i = 0; i < 10; i++) {
+        if (!usedIndices.has(i)) return i;
+      }
+      return -1;
+    }
+
+    // =======================================================================
     // CURTAIN FADE-IN / FADE-OUT & AUDIO VOLUME ENGINE
     // =======================================================================
     function setCurtainOpacity(opacity) {
@@ -2053,6 +2729,11 @@
 
     function applyPlayerVolume(vol) {
       const target = Math.max(0, Math.min(100, Math.round(vol)));
+      if (isLocalActive()) {
+        try { el.localVideo.volume = target / 100; } catch (e) {}
+        lastAppliedVolume = target;
+        return;
+      }
       if (target === lastAppliedVolume) return;
       if (ytReady && ytPlayer && typeof ytPlayer.setVolume === 'function') {
         try {
@@ -2078,9 +2759,7 @@
       isTestingClip = false;
       seekGuardUntil = 0;
       clipEndHandled = false;
-      if (pauseVideo && ytReady && ytPlayer) {
-        try { ytPlayer.pauseVideo(); } catch (e) {}
-      }
+      if (pauseVideo) mediaPause();
       isPlaying = false;
       setCurtainOpacity(0);
       restoreVolume();
@@ -2100,14 +2779,12 @@
       let fadeOutBlack = 0;
 
       // 1. Guess the Singer slow black -> transparent reveal
-      // Active in Present Mode AND in Edit Presentation Preview Mode whenever Guess Mode is ON
       const useGuessFade = state.settings.guessMode
         && !singerRevealed
         && (mode === 'present' || (mode === 'edit' && editPreviewMode && testIncludeGuessFade));
 
       if (useGuessFade) {
         const revealSec = Math.max(1, Number(state.settings.revealSeconds) || 15);
-        // Only hold the black curtain while actively playing (or mid-reveal / buffering inside clip)
         if (seekPending) {
           fadeInBlack = 1;
         } else if (actuallyPlaying || (mode === 'present' && hasStarted)) {
@@ -2121,10 +2798,8 @@
             fadeInBlack = 1 - (elapsed / revealSec);
           }
         } else if (now > hymn.startSec + 0.15 && now < hymn.startSec + revealSec) {
-          // Paused mid-reveal -> freeze the fade right where it is
           fadeInBlack = 1 - ((now - hymn.startSec) / revealSec);
         } else {
-          // Cued / paused before playing in Edit mode -> keep video thumbnail visible until Play is pressed
           fadeInBlack = 0;
         }
       }
@@ -2136,7 +2811,6 @@
         if (remaining <= fadeOutSec) {
           const t = Math.min(1, Math.max(0, remaining / fadeOutSec)); // 1 -> 0
           fadeOutBlack = 1 - t; // 0 -> 1
-          // Ease-out volume curve sounds natural to human ears (desktop browsers)
           applyPlayerVolume(baseVolume * t * t);
         } else {
           restoreVolume();
@@ -2149,21 +2823,21 @@
     }
 
     // =======================================================================
-    // PLAYBACK & 50MS TIMESTAMP / FADE MONITOR
+    // PLAYBACK & 50MS TIMESTAMP / FADE MONITOR (WORKS FOR YOUTUBE & LOCAL)
     // =======================================================================
     function startPolling() {
       if (pollTimer) clearInterval(pollTimer);
       pollTimer = setInterval(() => {
-        if (!ytReady || !ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
-        const now = ytPlayer.getCurrentTime() || 0;
+        if (!isLocalActive() && (!ytReady || !ytPlayer || typeof ytPlayer.getCurrentTime !== 'function')) return;
+        const now = mediaGetTime();
         const hymn = state.hymns[currentIndex];
-        const playerState = (typeof ytPlayer.getPlayerState === 'function') ? ytPlayer.getPlayerState() : -1;
-        const actuallyPlaying = (playerState === 1);
+        const actuallyPlaying = mediaIsPlaying();
+        const buffering = mediaIsBuffering();
 
         if (actuallyPlaying && !isPlaying) {
           isPlaying = true;
           updatePlayButtons();
-        } else if ((playerState === 2 || playerState === 0) && isPlaying) {
+        } else if (!actuallyPlaying && !buffering && isPlaying) {
           isPlaying = false;
           updatePlayButtons();
         }
@@ -2184,11 +2858,11 @@
           el.presentTime.textContent = `${formatTime(Math.min(elapsed, clipLen))} / ${formatTime(clipLen)}`;
         }
 
-        // Enforce presentation fades + hard end-stop in Present Mode AND Edit Presentation Preview Mode!
+        // Enforce presentation fades + hard end-stop in Present Mode AND Edit Presentation Preview Mode
         const enforceClipBounds = (mode === 'present' && hasStarted && overlayState === 'none')
           || (mode === 'edit' && editPreviewMode);
 
-        // Clear explicit seek grace window as soon as YouTube lands inside the clip
+        // Clear explicit seek grace window as soon as playback lands inside the clip
         if (seekGuardUntil > 0 && now < hymn.endSec - 0.15) {
           seekGuardUntil = 0;
         }
@@ -2196,12 +2870,12 @@
         // Update Guess the Singer fade-in & end-of-clip video/audio fade-out
         updateStageEffects(now, hymn, enforceClipBounds, actuallyPlaying);
 
-        // HARD STOP at End Time (works regardless of whether user clicked YouTube Play, our Play, Spacebar, or Test!)
+        // HARD STOP at End Time (works identically for YouTube and Local Files!)
         if (
           enforceClipBounds &&
           !clipEndHandled &&
           performance.now() >= seekGuardUntil &&
-          (actuallyPlaying || playerState === 3) &&
+          (actuallyPlaying || buffering) &&
           hymn.endSec > hymn.startSec &&
           now >= hymn.endSec
         ) {
@@ -2211,14 +2885,13 @@
             setCurtainOpacity(1);
             applyPlayerVolume(0);
           }
-          try { ytPlayer.pauseVideo(); } catch (e) {}
+          mediaPause();
 
           if (mode === 'edit') {
             isTestingClip = false;
             isPlaying = false;
             updatePlayButtons();
             showToast('Stopped at End Time (' + formatTime(hymn.endSec) + ')!');
-            // Keep curtain black briefly so fade-out feels complete, then lift so user can keep editing
             setTimeout(() => {
               if (!isPlaying && mode === 'edit') {
                 setCurtainOpacity(0);
@@ -2245,9 +2918,16 @@
       restoreVolume();
       el.editVideoDuration.textContent = '/ --:--';
       setOverlay('none');
+      syncMediaVisibility();
       renderAll();
 
       const hymn = state.hymns[currentIndex];
+      if (isLocalActive()) {
+        cueCurrentHymnInPlayer();
+        el.editLiveTime.textContent = formatTime(hymn.startSec);
+        return;
+      }
+
       if (ytReady && ytPlayer) {
         try {
           ytPlayer.cueVideoById({ videoId: hymn.videoId, startSeconds: hymn.startSec });
@@ -2262,9 +2942,19 @@
     }
 
     function cueCurrentHymnInPlayer() {
-      if (!ytReady || !ytPlayer) return;
       const hymn = state.hymns[currentIndex];
       videoDuration = 0;
+      syncMediaVisibility();
+      if (isLocalActive()) {
+        const seekWhenReady = () => {
+          try { el.localVideo.currentTime = hymn.startSec; } catch (e) {}
+          updateDurationFromPlayer();
+        };
+        if (el.localVideo.readyState >= 1) seekWhenReady();
+        else el.localVideo.addEventListener('loadedmetadata', seekWhenReady, { once: true });
+        return;
+      }
+      if (!ytReady || !ytPlayer) return;
       try {
         ytPlayer.cueVideoById({ videoId: hymn.videoId, startSeconds: hymn.startSec });
         loadedVideoId = hymn.videoId;
@@ -2279,9 +2969,10 @@
       const start = Math.max(0, Number(startSec) || 0);
       el.presentStatus.textContent = 'Starting video...';
 
-      // Set short seek guard (clears early as soon as getCurrentTime() lands < endSec)
+      // Set short seek guard (clears early as soon as currentTime lands < endSec)
       seekGuardUntil = performance.now() + 900;
       clipEndHandled = false;
+      syncMediaVisibility();
       restoreVolume();
 
       // Pull black curtain down immediately before video appears when Guess the Singer fade-in is active
@@ -2289,16 +2980,27 @@
         && (mode === 'present' || (mode === 'edit' && editPreviewMode && testIncludeGuessFade));
       setCurtainOpacity(useGuessFade ? 1 : 0);
 
+      if (isLocalActive()) {
+        const startLocal = () => {
+          try { el.localVideo.currentTime = start; } catch (e) {}
+          el.localVideo.playbackRate = playbackSpeed;
+          el.localVideo.play().catch(() => {});
+        };
+        if (el.localVideo.readyState >= 1) startLocal();
+        else el.localVideo.addEventListener('loadedmetadata', startLocal, { once: true });
+        return;
+      }
+
       if (!ytReady || !ytPlayer) {
         mountYouTubePlayer(hymn.videoId, start, true);
         return;
       }
 
       try {
-        // Fast seek when already playing/paused on the same video; loadVideoById if cued/unstarted/changed
         const ps = (typeof ytPlayer.getPlayerState === 'function') ? ytPlayer.getPlayerState() : -1;
         if (loadedVideoId === hymn.videoId && (ps === 1 || ps === 2 || ps === 3) && typeof ytPlayer.seekTo === 'function') {
           ytPlayer.seekTo(start, true);
+          mediaSetPlaybackRate(playbackSpeed);
           ytPlayer.playVideo();
         } else {
           ytPlayer.loadVideoById({
@@ -2306,6 +3008,7 @@
             startSeconds: start
           });
           loadedVideoId = hymn.videoId;
+          mediaSetPlaybackRate(playbackSpeed);
           ytPlayer.playVideo();
         }
       } catch (err) {
@@ -2324,6 +3027,7 @@
       seekGuardUntil = 0;
       clipEndHandled = false;
       videoDuration = 0;
+      syncMediaVisibility();
       restoreVolume();
       renderAll();
 
@@ -2332,7 +3036,7 @@
       el.presentProgress.style.width = '0%';
       el.presentTime.textContent = `0:00 / ${formatTime(clipLen)}`;
 
-      if (!ytReady) {
+      if (!isLocalActive() && !ytReady) {
         pendingAction = () => playHymnAt(index, skipTitleCard);
         el.presentStatus.textContent = 'Loading player...';
         return;
@@ -2347,7 +3051,7 @@
     }
 
     function startTitleCard(hymn, seconds) {
-      try { if (ytReady && ytPlayer) ytPlayer.pauseVideo(); } catch (e) {}
+      mediaPause();
       el.tcNumber.textContent = `Hymn ${currentIndex + 1} of ${state.hymns.length}`;
       el.tcTitle.textContent = hymn.title;
       el.tcArtist.textContent = state.settings.guessMode ? "Who's Singing?" : hymn.artist;
@@ -2358,6 +3062,8 @@
       updatePlayButtons();
 
       let rem = seconds;
+      // Scale title card countdown by playbackSpeed so 3x/4x full-show tests fly by!
+      const tickMs = Math.max(150, Math.round(1000 / Math.max(1, playbackSpeed)));
       titleCardTimer = setInterval(() => {
         rem -= 1;
         if (rem <= 0) {
@@ -2366,7 +3072,7 @@
         } else {
           el.tcCountdown.textContent = String(rem);
         }
-      }, 1000);
+      }, tickMs);
     }
 
     function clearTitleCardTimer() {
@@ -2427,17 +3133,17 @@
         }
       }
 
-      if (!ytReady || !ytPlayer) return;
+      if (!isLocalActive() && (!ytReady || !ytPlayer)) return;
 
       if (isPlaying) {
-        ytPlayer.pauseVideo();
+        mediaPause();
         return;
       }
 
       // In Edit Presentation Preview mode, pressing Play starts/replays cleanly within [startSec, endSec]
       if (mode === 'edit' && editPreviewMode) {
         const hymn = state.hymns[currentIndex];
-        const now = ytPlayer.getCurrentTime?.() || 0;
+        const now = mediaGetTime();
         if (clipEndHandled || now >= hymn.endSec - 0.3 || now < hymn.startSec - 0.5) {
           singerRevealed = false;
           testIncludeGuessFade = Boolean(state.settings.guessMode);
@@ -2446,7 +3152,6 @@
           loadAndPlayCurrentVideo(hymn.startSec, true);
           return;
         }
-        // Resuming from right at startSec -> snap black curtain before play if Guess Mode is ON
         if (state.settings.guessMode && now <= hymn.startSec + 0.5) {
           singerRevealed = false;
           testIncludeGuessFade = true;
@@ -2456,16 +3161,15 @@
         updatePlayButtons();
       }
 
-      ytPlayer.playVideo();
+      mediaPlay();
     }
 
     function scrubBy(deltaSec) {
-      if (!ytReady || !ytPlayer) return;
-      const now = ytPlayer.getCurrentTime?.() || 0;
+      if (!isLocalActive() && (!ytReady || !ytPlayer)) return;
+      const now = mediaGetTime();
       const hymn = state.hymns[currentIndex];
       const next = Math.max(0, now + deltaSec);
       clipEndHandled = false;
-      // If user explicitly scrubs past End Time in Edit Mode, unlock Full Video so they can explore freely
       if (mode === 'edit' && editPreviewMode && next >= hymn.endSec) {
         editPreviewMode = false;
         isTestingClip = false;
@@ -2474,7 +3178,7 @@
         updatePlayButtons();
         showToast('Unlocked Full Video so you can listen past ' + formatTime(hymn.endSec));
       }
-      ytPlayer.seekTo(next, true);
+      mediaSeek(next);
       el.editLiveTime.textContent = formatTime(next);
       updateTimelineVisuals(next);
     }
@@ -2523,7 +3227,9 @@
         return;
       }
       const bakedJson = JSON.stringify(state, null, 2);
-      const outHtml = PRISTINE_HTML.replace(markerRx, `/*__BAKED_DATA_START__*/${bakedJson}/*__BAKED_DATA_END__*/`);
+      let outHtml = PRISTINE_HTML.replace(markerRx, `/*__BAKED_DATA_START__*/${bakedJson}/*__BAKED_DATA_END__*/`);
+      const fbRx = /\/\*__FIREBASE_URL_START__\*\/[\s\S]*?\/\*__FIREBASE_URL_END__\*\//;
+      outHtml = outHtml.replace(fbRx, `/*__FIREBASE_URL_START__*/${JSON.stringify(firebaseDbUrl || '')}/*__FIREBASE_URL_END__*/`);
       const blob = new Blob([outHtml], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -2547,12 +3253,26 @@
       setMode('present');
     });
 
-    // Mode Toggle & Share Modal
+    // Mode Toggle, Sync Pill & Share/Firebase Modal
     el.tabPresent.addEventListener('click', () => setMode('present'));
     el.tabEdit.addEventListener('click', () => setMode('edit'));
+    el.syncPill.addEventListener('click', openShareModal);
     el.btnOpenShare.addEventListener('click', openShareModal);
     el.btnCloseShare.addEventListener('click', () => el.modalShare.classList.add('hidden'));
     el.modalShare.addEventListener('click', (e) => { if (e.target === el.modalShare) el.modalShare.classList.add('hidden'); });
+
+    el.btnConnectFirebase.addEventListener('click', async () => {
+      const ok = await connectFirebase(el.inputFirebaseUrl.value, true);
+      if (ok) {
+        el.inputShareUrl.value = getShareableUrl();
+        showToast('Connected! Settings now sync live across devices.');
+      }
+    });
+    el.btnSyncNow.addEventListener('click', async () => {
+      const ok = await pullFromFirebase(false);
+      if (ok) showToast('Pulled latest settings from Firebase!');
+    });
+    el.btnDisconnectFirebase.addEventListener('click', disconnectFirebase);
 
     el.btnNativeShare.addEventListener('click', handleNativeShare);
     el.btnCopyPublicLink.addEventListener('click', () => {
@@ -2576,7 +3296,7 @@
         el.inputImportJson.value = '';
         renderAll();
         saveState(true);
-        if (ytReady) cueCurrentHymnInPlayer();
+        if (ytReady || isLocalActive()) cueCurrentHymnInPlayer();
         showToast('Imported all 10 hymns!');
       } catch (err) {
         showToast('Could not read settings text.');
@@ -2584,6 +3304,7 @@
     });
 
     // Present Mode & Overlays
+    el.btnResetSpeed.addEventListener('click', () => setPlaybackSpeed(1));
     el.btnRevealNow.addEventListener('click', revealSingerNow);
     el.btnOverlayStart.addEventListener('click', () => playHymnAt(currentIndex, false));
     el.btnPrimaryPlay.addEventListener('click', togglePlayPause);
@@ -2640,7 +3361,7 @@
 
     // Edit Mode: Interactive Timeline Tap-to-Seek
     el.clipTimeline.addEventListener('click', (e) => {
-      if (!ytReady || !ytPlayer) return;
+      if (!isLocalActive() && (!ytReady || !ytPlayer)) return;
       const rect = el.clipTimeline.getBoundingClientRect();
       const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
       const hymn = state.hymns[currentIndex];
@@ -2655,7 +3376,7 @@
         updatePlayButtons();
         showToast('Unlocked Full Video so you can pick a new time');
       }
-      ytPlayer.seekTo(target, true);
+      mediaSeek(target);
       el.editLiveTime.textContent = formatTime(target);
       updateTimelineVisuals(target);
     });
@@ -2668,11 +3389,11 @@
     el.btnScrubPlay.addEventListener('click', togglePlayPause);
 
     el.btnSetStartNow.addEventListener('click', () => {
-      if (!ytReady || !ytPlayer) {
+      if (!isLocalActive() && (!ytReady || !ytPlayer)) {
         showToast('Press Play on the video first!');
         return;
       }
-      const now = Math.floor(ytPlayer.getCurrentTime() || 0);
+      const now = Math.floor(mediaGetTime());
       const hymn = state.hymns[currentIndex];
       hymn.startSec = now;
       if (hymn.endSec <= hymn.startSec) hymn.endSec = hymn.startSec + 30;
@@ -2682,11 +3403,11 @@
     });
 
     el.btnSetEndNow.addEventListener('click', () => {
-      if (!ytReady || !ytPlayer) {
+      if (!isLocalActive() && (!ytReady || !ytPlayer)) {
         showToast('Press Play on the video first!');
         return;
       }
-      const now = Math.floor(ytPlayer.getCurrentTime() || 0);
+      const now = Math.floor(mediaGetTime());
       const hymn = state.hymns[currentIndex];
       if (now <= hymn.startSec) {
         showToast('End time must be after Start time (' + formatTime(hymn.startSec) + ')!');
@@ -2695,7 +3416,7 @@
       hymn.endSec = now;
       editPreviewMode = true;
       if (isTestingClip) stopClipTest(true);
-      else try { ytPlayer.pauseVideo(); } catch (e) {}
+      else mediaPause();
       renderAll();
       saveState(false);
       showToast('End set to ' + formatTime(hymn.endSec) + '!');
@@ -2839,6 +3560,117 @@
       });
     });
 
+    // Playback Speed Controls (Edit & Present modes)
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setPlaybackSpeed(Number(btn.getAttribute('data-speed')));
+      });
+    });
+
+    // Local Video / Audio File Controls (Single & Multi-File Auto-Match)
+    el.inputLocalFile.addEventListener('change', () => {
+      const file = el.inputLocalFile.files && el.inputLocalFile.files[0];
+      if (!file) return;
+      attachLocalFileToHymn(currentIndex, file, true);
+      el.inputLocalFile.value = '';
+      renderAll();
+      showToast(`Attached "${file.name}" to Hymn ${currentIndex + 1} (Ad-Free!)`);
+    });
+
+    el.inputLocalBatch.addEventListener('change', () => {
+      const files = Array.from(el.inputLocalBatch.files || []);
+      if (!files.length) return;
+      const used = new Set();
+      let attached = 0;
+      files.forEach(f => {
+        const idx = matchLocalFileToHymn(f.name, used);
+        if (idx >= 0) {
+          used.add(idx);
+          attachLocalFileToHymn(idx, f, idx === currentIndex);
+          attached++;
+        }
+      });
+      el.inputLocalBatch.value = '';
+      renderAll();
+      showToast(`Attached ${attached} local file${attached === 1 ? '' : 's'} (Ad-Free!)`);
+    });
+
+    el.btnClearLocalFile.addEventListener('click', () => {
+      clearLocalFileForHymn(currentIndex);
+    });
+
+    // Native HTML5 <video> events (mirror YouTube behavior so Edit Preview & Present Mode match 100%)
+    el.localVideo.addEventListener('loadedmetadata', () => {
+      if (!isLocalActive()) return;
+      updateDurationFromPlayer();
+      el.localVideo.playbackRate = playbackSpeed;
+    });
+
+    el.localVideo.addEventListener('play', () => {
+      if (!isLocalActive()) return;
+      isPlaying = true;
+      el.localVideo.playbackRate = playbackSpeed;
+      if (overlayState === 'error' || overlayState === 'welcome') {
+        setOverlay('none');
+      }
+
+      const hymn = state.hymns[currentIndex];
+      const now = mediaGetTime();
+      const inEditPreview = (mode === 'edit' && editPreviewMode);
+
+      if (inEditPreview && performance.now() >= seekGuardUntil) {
+        if (clipEndHandled || now >= hymn.endSec - 0.25 || now < hymn.startSec - 1) {
+          clipEndHandled = false;
+          singerRevealed = false;
+          testIncludeGuessFade = Boolean(state.settings.guessMode);
+          isTestingClip = true;
+          loadAndPlayCurrentVideo(hymn.startSec, true);
+          updatePlayButtons();
+          return;
+        }
+        clipEndHandled = false;
+        isTestingClip = true;
+        if (state.settings.guessMode && now <= hymn.startSec + 1.2) {
+          singerRevealed = false;
+          testIncludeGuessFade = true;
+        }
+        updateStageEffects(now, hymn, true, true);
+      }
+
+      el.presentStatus.textContent = (mode === 'edit' && !editPreviewMode)
+        ? 'Playing local file'
+        : (mode === 'edit' ? 'Previewing local clip...' : 'Now Playing (Local File)');
+      updatePlayButtons();
+    });
+
+    el.localVideo.addEventListener('pause', () => {
+      if (!isLocalActive()) return;
+      isPlaying = false;
+      if (overlayState === 'none') {
+        el.presentStatus.textContent = 'Paused';
+      }
+      updatePlayButtons();
+    });
+
+    el.localVideo.addEventListener('ended', () => {
+      if (!isLocalActive()) return;
+      isPlaying = false;
+      if (mode === 'present' && hasStarted && overlayState === 'none') {
+        if (!clipEndHandled) {
+          clipEndHandled = true;
+          handleClipComplete();
+        }
+      } else if (isTestingClip || (mode === 'edit' && editPreviewMode)) {
+        stopClipTest(false, 'Clip finished!');
+      }
+      updatePlayButtons();
+    });
+
+    el.localVideo.addEventListener('error', () => {
+      if (!isLocalActive()) return;
+      showToast('Could not play that local file format. Try MP4, MOV, MP3, or M4A.');
+    });
+
     // Swap Video & Notes
     el.btnLoadVideo.addEventListener('click', () => {
       const id = extractVideoId(el.inputYtUrl.value);
@@ -2846,17 +3678,22 @@
         showToast('Please paste a valid YouTube link or 11-character ID.');
         return;
       }
+      if (localFiles[currentIndex]) {
+        try { URL.revokeObjectURL(localFiles[currentIndex].url); } catch (e) {}
+        localFiles[currentIndex] = null;
+      }
       state.hymns[currentIndex].videoId = id;
       el.inputYtUrl.value = id;
       isTestingClip = false;
-      testIncludeGuessFade = false;
+      testIncludeGuessFade = Boolean(state.settings.guessMode);
       loadedVideoId = '';
       setCurtainOpacity(0);
+      syncMediaVisibility();
       restoreVolume();
       renderAll();
       saveState(false);
       loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec, false);
-      showToast('Loaded new video!');
+      showToast('Loaded new YouTube video!');
     });
 
     el.inputCollabNote.addEventListener('input', () => {
@@ -2915,14 +3752,18 @@
     });
 
     // =======================================================================
-    // INITIALIZE (Starts right in Edit & Pick mode with clean YT mount)
+    // INITIALIZE (Edit & Pick default, Clean YT mount, Live Firebase Sync)
     // =======================================================================
     if (isSandboxedPreview()) {
       el.fileBanner.classList.remove('hidden');
     }
     loadInitialState();
     setMode('edit');
+    startPolling();
     mountYouTubePlayer(state.hymns[currentIndex].videoId, state.hymns[currentIndex].startSec, false);
+    if (firebaseDbUrl) {
+      connectFirebase(firebaseDbUrl, false);
+    }
   </script>
 </body>
 </html>
