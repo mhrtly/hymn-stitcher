@@ -884,23 +884,23 @@
           </div>
         </div>
 
-        <!-- Local Video / Audio Files Card (Zero Ads, Works Offline, Full 4x Speed) -->
-        <div class="bg-sanctuary-surface rounded-2xl p-4 border-2 border-emerald-400/35 space-y-3">
+        <!-- Cloud & Local Video / Audio Card (Firebase Storage — Zero Ads, Syncs to All Devices!) -->
+        <div class="bg-sanctuary-surface rounded-2xl p-4 border-2 border-emerald-400/40 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
               <h2 class="text-sm sm:text-base font-extrabold text-sanctuary-cream">
-                &#128193; Local Video / Audio Files (Zero Ads)
+                &#9729;&#65039; Cloud Video / Audio Files (Zero Ads)
               </h2>
               <p class="text-xs text-sanctuary-muted mt-0.5">
-                Play your own MP4/MOV/MP3 files for ad-free church playback &amp; 4x testing.
+                Upload MP4/MOV/MP3 to Firebase Cloud &mdash; plays ad-free on iPad, laptop &amp; church at up to 4x!
               </p>
             </div>
             <span id="local-files-count" class="shrink-0 px-2.5 py-1 rounded-full text-xs font-extrabold bg-sanctuary-bg text-sanctuary-muted border border-sanctuary-border">
-              0 Local
+              0 Cloud
             </span>
           </div>
 
-          <!-- Active Hymn Local File Controls -->
+          <!-- Active Hymn Media Status & Upload Controls -->
           <div class="bg-sanctuary-bg rounded-xl p-3 border border-sanctuary-border space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <span id="local-active-status" class="text-xs sm:text-sm font-semibold text-sanctuary-muted truncate">
@@ -915,16 +915,42 @@
               </button>
             </div>
 
+            <!-- Live Upload Progress Bar -->
+            <div id="cloud-upload-wrap" class="hidden space-y-1.5 pt-1">
+              <div class="flex items-center justify-between text-xs font-bold text-emerald-300">
+                <span id="cloud-upload-status">Uploading to Firebase Cloud...</span>
+                <span id="cloud-upload-pct" class="font-mono">0%</span>
+              </div>
+              <div class="w-full h-2.5 bg-sanctuary-surface rounded-full overflow-hidden border border-emerald-400/30">
+                <div id="cloud-upload-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-150" style="width: 0%;"></div>
+              </div>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <label class="cursor-pointer flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[46px] rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/45 font-bold text-xs sm:text-sm text-center active:scale-95 transition-transform">
-                <span>Attach File for This Hymn</span>
-                <input id="input-local-file" type="file" accept="video/*,audio/*" class="hidden" />
+              <label class="cursor-pointer flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[48px] rounded-xl bg-emerald-400 hover:bg-emerald-300 text-sanctuary-bg font-extrabold text-xs sm:text-sm text-center shadow active:scale-95 transition-transform">
+                <span>&#9729;&#65039; Upload File (This Hymn)</span>
+                <input id="input-cloud-file" type="file" accept="video/*,audio/*" class="hidden" />
               </label>
 
-              <label class="cursor-pointer flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[46px] rounded-xl bg-sanctuary-elevated hover:bg-sanctuary-border text-sanctuary-cream border border-sanctuary-border font-bold text-xs sm:text-sm text-center active:scale-95 transition-transform">
-                <span>Load Multiple (Auto-Match)</span>
-                <input id="input-local-batch" type="file" accept="video/*,audio/*" multiple class="hidden" />
+              <label class="cursor-pointer flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[48px] rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/45 font-bold text-xs sm:text-sm text-center active:scale-95 transition-transform">
+                <span>&#9729;&#65039; Upload Multiple (1&ndash;10)</span>
+                <input id="input-cloud-batch" type="file" accept="video/*,audio/*" multiple class="hidden" />
               </label>
+            </div>
+
+            <!-- Offline Local-Only Fallback -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-sanctuary-border/60 text-[11px] text-sanctuary-muted">
+              <span>Or play from this device without uploading:</span>
+              <div class="flex items-center gap-3">
+                <label class="cursor-pointer font-bold text-sanctuary-gold hover:underline">
+                  Local (This Hymn)
+                  <input id="input-local-file" type="file" accept="video/*,audio/*" class="hidden" />
+                </label>
+                <label class="cursor-pointer font-bold text-sanctuary-gold hover:underline">
+                  Local Batch
+                  <input id="input-local-batch" type="file" accept="video/*,audio/*" multiple class="hidden" />
+                </label>
+              </div>
             </div>
           </div>
         </div>
@@ -1253,6 +1279,7 @@
     const STORAGE_KEY = 'church_hymn_montage_v1';
     const FIREBASE_URL_KEY = 'church_hymn_firebase_url_v1';
     const DEFAULT_FIREBASE_DB_URL = /*__FIREBASE_URL_START__*/"https://hymn-stitcher-default-rtdb.firebaseio.com"/*__FIREBASE_URL_END__*/;
+    const FIREBASE_STORAGE_BUCKET = 'hymn-stitcher-media';
     const CLIENT_ID = 'c_' + Math.random().toString(36).slice(2, 10);
 
     // Pre-loaded 10 hymns (exact order, artists, titles, verse rules, and default video IDs)
@@ -1638,6 +1665,12 @@
       localFilesCount: document.getElementById('local-files-count'),
       localActiveStatus: document.getElementById('local-active-status'),
       btnClearLocalFile: document.getElementById('btn-clear-local-file'),
+      cloudUploadWrap: document.getElementById('cloud-upload-wrap'),
+      cloudUploadStatus: document.getElementById('cloud-upload-status'),
+      cloudUploadPct: document.getElementById('cloud-upload-pct'),
+      cloudUploadBar: document.getElementById('cloud-upload-bar'),
+      inputCloudFile: document.getElementById('input-cloud-file'),
+      inputCloudBatch: document.getElementById('input-cloud-batch'),
       inputLocalFile: document.getElementById('input-local-file'),
       inputLocalBatch: document.getElementById('input-local-batch'),
       editActiveSummary: document.getElementById('edit-active-summary'),
@@ -1913,7 +1946,11 @@
             startSec: startSec,
             endSec: Math.max(startSec + 1, rawEnd),
             note: String(h.note || ''),
-            ready: Boolean(h.ready ?? h.verified ?? false)
+            ready: Boolean(h.ready ?? h.verified ?? false),
+            mediaUrl: typeof h.mediaUrl === 'string' ? h.mediaUrl : '',
+            mediaName: typeof h.mediaName === 'string' ? h.mediaName : '',
+            mediaIsAudio: Boolean(h.mediaIsAudio ?? false),
+            mediaPath: typeof h.mediaPath === 'string' ? h.mediaPath : ''
           };
         })
       };
@@ -1959,6 +1996,7 @@
         } catch (e) {}
       }
       renderAll();
+      syncMediaVisibility();
       if (fromLiveStream) {
         showToast('Synced live update from another device!');
       }
@@ -2624,16 +2662,21 @@
       const q = encodeURIComponent(`${hymn.artist} ${hymn.title} live`);
       el.btnSearchLive.href = `https://www.youtube.com/results?search_query=${q}`;
 
-      // Local File Card Status
-      const localCount = localFiles.filter(Boolean).length;
-      el.localFilesCount.textContent = localCount + ' Local';
-      el.localFilesCount.className = localCount > 0
+      // Cloud & Local Media Card Status
+      const cloudCount = state.hymns.filter(h => Boolean(h.mediaUrl)).length;
+      const localOnlyCount = localFiles.filter((lf, i) => Boolean(lf) && !state.hymns[i].mediaUrl).length;
+      const totalNativeCount = cloudCount + localOnlyCount;
+      el.localFilesCount.textContent = cloudCount > 0
+        ? `${cloudCount} Cloud${localOnlyCount > 0 ? ` + ${localOnlyCount} Local` : ''}`
+        : `${localOnlyCount} Local`;
+      el.localFilesCount.className = totalNativeCount > 0
         ? 'shrink-0 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
         : 'shrink-0 px-2.5 py-1 rounded-full text-xs font-extrabold bg-sanctuary-bg text-sanctuary-muted border border-sanctuary-border';
 
-      const lf = localFiles[currentIndex];
-      if (lf) {
-        el.localActiveStatus.textContent = `Hymn ${currentIndex + 1}: ${lf.name} (Ad-Free)`;
+      const activeMedia = getActiveNativeMedia(currentIndex);
+      if (activeMedia) {
+        const tag = activeMedia.source === 'cloud' ? 'Cloud (All Devices)' : 'Local Only';
+        el.localActiveStatus.textContent = `Hymn ${currentIndex + 1}: ${activeMedia.name} — ${tag}`;
         el.localActiveStatus.className = 'text-xs sm:text-sm font-bold text-emerald-300 truncate';
         el.btnClearLocalFile.classList.remove('hidden');
       } else {
@@ -2654,6 +2697,7 @@
       el.editHymnList.innerHTML = state.hymns.map((h, i) => {
         const isCurrent = (i === currentIndex);
         const clipLen = Math.max(1, h.endSec - h.startSec);
+        const hasCloud = Boolean(h.mediaUrl);
         const hasLocal = Boolean(localFiles[i]);
         const borderCls = isCurrent
           ? 'border-sanctuary-gold bg-sanctuary-elevated ring-2 ring-sanctuary-gold/30'
@@ -2663,9 +2707,11 @@
           ? '<span class="w-7 h-7 rounded-full bg-emerald-400 text-sanctuary-bg flex items-center justify-center shrink-0 font-extrabold text-sm" title="Done">&#10003;</span>'
           : `<span class="w-7 h-7 rounded-full ${isCurrent ? 'bg-sanctuary-gold text-sanctuary-bg' : 'bg-sanctuary-surface text-sanctuary-muted border border-sanctuary-border'} flex items-center justify-center shrink-0 font-extrabold text-xs">${i + 1}</span>`;
 
-        const localPill = hasLocal
-          ? '<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[10px] font-extrabold uppercase tracking-wide">Local</span>'
-          : '';
+        const mediaPill = hasCloud
+          ? '<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/45 text-[10px] font-extrabold uppercase tracking-wide">Cloud</span>'
+          : (hasLocal
+            ? '<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[10px] font-extrabold uppercase tracking-wide">Local</span>'
+            : '');
 
         return `
           <button
@@ -2675,7 +2721,7 @@
           >
             ${badge}
             <div class="min-w-0 flex-1">
-              <div class="font-bold text-sm sm:text-base text-sanctuary-cream truncate">${escapeHtml(h.title)}${localPill}</div>
+              <div class="font-bold text-sm sm:text-base text-sanctuary-cream truncate">${escapeHtml(h.title)}${mediaPill}</div>
               <div class="text-xs text-sanctuary-muted truncate">${escapeHtml(h.artist)} &bull; <span class="text-sky-300">${escapeHtml(h.section)}</span></div>
             </div>
             <div class="text-right shrink-0">
@@ -2874,34 +2920,49 @@
     }
 
     // =======================================================================
-    // UNIFIED MEDIA LAYER (YOUTUBE + LOCAL VIDEO/AUDIO + 1X-4X PLAY SPEED)
+    // UNIFIED MEDIA LAYER (YOUTUBE + FIREBASE CLOUD STORAGE + LOCAL FILES)
     // =======================================================================
+    function getActiveNativeMedia(index = currentIndex) {
+      if (localFiles[index]) {
+        return { ...localFiles[index], source: state.hymns[index]?.mediaUrl ? 'cloud' : 'local' };
+      }
+      const h = state.hymns[index];
+      if (h && h.mediaUrl) {
+        return {
+          url: h.mediaUrl,
+          name: h.mediaName || `Hymn ${index + 1} Cloud File`,
+          isAudioOnly: Boolean(h.mediaIsAudio),
+          source: 'cloud'
+        };
+      }
+      return null;
+    }
+
     function isLocalActive() {
-      return Boolean(localFiles[currentIndex]);
+      return Boolean(getActiveNativeMedia(currentIndex));
     }
 
     function syncMediaVisibility() {
-      const lf = localFiles[currentIndex];
+      const media = getActiveNativeMedia(currentIndex);
       const hymn = state.hymns[currentIndex];
-      if (lf) {
+      if (media) {
         // Pause YouTube so it never plays in the background
         try { if (ytReady && ytPlayer) ytPlayer.pauseVideo(); } catch (e) {}
         el.ytPlayerHost.classList.add('hidden');
         el.localVideo.classList.remove('hidden');
-        if (lf.isAudioOnly) {
+        if (media.isAudioOnly) {
           el.localAudioTitle.textContent = hymn.title;
-          el.localAudioFilename.textContent = lf.name;
+          el.localAudioFilename.textContent = media.name;
           el.localAudioBadge.classList.remove('hidden');
         } else {
           el.localAudioBadge.classList.add('hidden');
         }
-        if (el.localVideo.dataset.loadedUrl !== lf.url) {
-          el.localVideo.src = lf.url;
-          el.localVideo.dataset.loadedUrl = lf.url;
+        if (el.localVideo.dataset.loadedUrl !== media.url) {
+          el.localVideo.src = media.url;
+          el.localVideo.dataset.loadedUrl = media.url;
           el.localVideo.load();
         }
       } else {
-        // Pause local video when switching back to YouTube
         try { el.localVideo.pause(); } catch (e) {}
         el.localVideo.classList.add('hidden');
         el.localAudioBadge.classList.add('hidden');
@@ -3020,12 +3081,109 @@
       }
     }
 
+    async function deleteFromFirebaseStorage(objectPath) {
+      if (!objectPath || !FIREBASE_STORAGE_BUCKET) return;
+      try {
+        await fetch(
+          `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(FIREBASE_STORAGE_BUCKET)}/o/${encodeURIComponent(objectPath)}`,
+          { method: 'DELETE' }
+        );
+      } catch (e) {}
+    }
+
+    function setUploadProgressUi(visible, statusText = '', pct = 0) {
+      el.cloudUploadWrap.classList.toggle('hidden', !visible);
+      if (visible) {
+        el.cloudUploadStatus.textContent = statusText;
+        el.cloudUploadPct.textContent = Math.round(pct) + '%';
+        el.cloudUploadBar.style.width = Math.min(100, Math.max(0, pct)) + '%';
+      }
+    }
+
+    function uploadFileToFirebaseStorage(index, file, batchLabel = '') {
+      return new Promise((resolve, reject) => {
+        if (!file || !FIREBASE_STORAGE_BUCKET) {
+          reject(new Error('Missing file or storage bucket'));
+          return;
+        }
+        if (file.size > 250 * 1024 * 1024) {
+          reject(new Error('File is larger than 250 MB limit.'));
+          return;
+        }
+
+        // Immediately attach locally so user can preview/trim right away while uploading!
+        attachLocalFileToHymn(index, file, index === currentIndex);
+        renderAll();
+
+        const extMatch = String(file.name || '').match(/(\.[a-zA-Z0-9]{2,5})$/);
+        const ext = extMatch ? extMatch[1].toLowerCase() : '.mp4';
+        const objectPath = `hymns/hymn_${String(index + 1).padStart(2, '0')}_${Date.now()}${ext}`;
+        const uploadUrl = `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(FIREBASE_STORAGE_BUCKET)}/o?uploadType=media&name=${encodeURIComponent(objectPath)}`;
+        const label = batchLabel || `Uploading Hymn ${index + 1} (${file.name})...`;
+
+        setUploadProgressUi(true, label, 0);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', uploadUrl, true);
+        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+
+        xhr.upload.onprogress = (evt) => {
+          if (evt.lengthComputable && evt.total > 0) {
+            setUploadProgressUi(true, label, (evt.loaded / evt.total) * 100);
+          }
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              const resp = JSON.parse(xhr.responseText);
+              const token = resp.downloadTokens ? String(resp.downloadTokens).split(',')[0] : '';
+              const downloadUrl = `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(FIREBASE_STORAGE_BUCKET)}/o/${encodeURIComponent(resp.name)}?alt=media` + (token ? `&token=${encodeURIComponent(token)}` : '');
+
+              const prevPath = state.hymns[index].mediaPath;
+              const isAudioOnly = /^audio\//i.test(file.type) || /\.(mp3|m4a|wav|aac|ogg|flac)$/i.test(file.name);
+              state.hymns[index].mediaUrl = downloadUrl;
+              state.hymns[index].mediaName = file.name;
+              state.hymns[index].mediaIsAudio = isAudioOnly;
+              state.hymns[index].mediaPath = resp.name;
+
+              if (prevPath && prevPath !== resp.name) {
+                deleteFromFirebaseStorage(prevPath);
+              }
+              renderAll();
+              saveState(false);
+              resolve(downloadUrl);
+            } catch (err) {
+              reject(err);
+            }
+          } else {
+            reject(new Error('Upload failed (HTTP ' + xhr.status + ')'));
+          }
+        };
+
+        xhr.onerror = () => reject(new Error('Network error during upload'));
+        xhr.send(file);
+      });
+    }
+
     function clearLocalFileForHymn(index) {
       if (index < 0 || index >= state.hymns.length) return;
       if (localFiles[index] && localFiles[index].url) {
         try { URL.revokeObjectURL(localFiles[index].url); } catch (e) {}
       }
       localFiles[index] = null;
+
+      const prevPath = state.hymns[index].mediaPath;
+      const hadCloud = Boolean(state.hymns[index].mediaUrl);
+      if (hadCloud) {
+        state.hymns[index].mediaUrl = '';
+        state.hymns[index].mediaName = '';
+        state.hymns[index].mediaIsAudio = false;
+        state.hymns[index].mediaPath = '';
+        if (prevPath) deleteFromFirebaseStorage(prevPath);
+        saveState(false);
+      }
+
       if (index === currentIndex) {
         videoDuration = 0;
         el.localVideo.removeAttribute('src');
@@ -3997,14 +4155,56 @@
       });
     });
 
-    // Local Video / Audio File Controls (Single & Multi-File Auto-Match)
+    // Cloud Upload Controls (Firebase Storage — Syncs Ad-Free Video/Audio to All Devices!)
+    el.inputCloudFile.addEventListener('change', async () => {
+      const file = el.inputCloudFile.files && el.inputCloudFile.files[0];
+      el.inputCloudFile.value = '';
+      if (!file) return;
+      try {
+        await uploadFileToFirebaseStorage(currentIndex, file);
+        setUploadProgressUi(false);
+        showToast(`Uploaded Hymn ${currentIndex + 1} to Firebase Cloud! Now synced to all devices.`);
+      } catch (err) {
+        setUploadProgressUi(false);
+        showToast('Cloud upload failed: ' + (err.message || err) + ' (Still playing locally!)');
+      }
+    });
+
+    el.inputCloudBatch.addEventListener('change', async () => {
+      const files = Array.from(el.inputCloudBatch.files || []);
+      el.inputCloudBatch.value = '';
+      if (!files.length) return;
+      const used = new Set();
+      const jobs = [];
+      files.forEach(f => {
+        const idx = matchLocalFileToHymn(f.name, used);
+        if (idx >= 0) {
+          used.add(idx);
+          jobs.push({ idx, file: f });
+        }
+      });
+      let uploaded = 0;
+      for (let k = 0; k < jobs.length; k++) {
+        const { idx, file } = jobs[k];
+        try {
+          await uploadFileToFirebaseStorage(idx, file, `Uploading ${k + 1} of ${jobs.length}: Hymn ${idx + 1}...`);
+          uploaded++;
+        } catch (err) {
+          showToast(`Hymn ${idx + 1} upload failed: ${err.message || err}`);
+        }
+      }
+      setUploadProgressUi(false);
+      showToast(`Uploaded ${uploaded} of ${jobs.length} files to Firebase Cloud!`);
+    });
+
+    // Local-Only Video / Audio File Controls (Offline Fallback, Single & Multi-File Auto-Match)
     el.inputLocalFile.addEventListener('change', () => {
       const file = el.inputLocalFile.files && el.inputLocalFile.files[0];
       if (!file) return;
       attachLocalFileToHymn(currentIndex, file, true);
       el.inputLocalFile.value = '';
       renderAll();
-      showToast(`Attached "${file.name}" to Hymn ${currentIndex + 1} (Ad-Free!)`);
+      showToast(`Attached "${file.name}" locally to Hymn ${currentIndex + 1}`);
     });
 
     el.inputLocalBatch.addEventListener('change', () => {
@@ -4112,6 +4312,12 @@
         try { URL.revokeObjectURL(localFiles[currentIndex].url); } catch (e) {}
         localFiles[currentIndex] = null;
       }
+      if (state.hymns[currentIndex].mediaUrl) {
+        state.hymns[currentIndex].mediaUrl = '';
+        state.hymns[currentIndex].mediaName = '';
+        state.hymns[currentIndex].mediaIsAudio = false;
+        state.hymns[currentIndex].mediaPath = '';
+      }
       state.hymns[currentIndex].videoId = id;
       el.inputYtUrl.value = id;
       isTestingClip = false;
@@ -4193,6 +4399,7 @@
     }
     loadInitialState();
     setMode('edit');
+    syncMediaVisibility();
     startPolling();
     mountYouTubePlayer(state.hymns[currentIndex].videoId, state.hymns[currentIndex].startSec, false);
     if (firebaseDbUrl) {
