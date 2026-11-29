@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <!-- Prevents YouTube Error 153 on embedded playback -->
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>Church Hymn Presentation Maker &amp; Player</title>
+  <title>Beloved Hymns &mdash; Church Presentation Player</title>
 
-  <!-- Inter Font for Crisp, High-Legibility Typography -->
+  <!-- Playfair Display (Warm Sanctuary Serif) + Inter (Ultra-Legible UI Sans) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -20,6 +20,7 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['"Playfair Display"', 'Georgia', 'Cambria', 'serif'],
           },
           screens: {
             'ipad-p': '700px',
@@ -27,14 +28,14 @@
           },
           colors: {
             sanctuary: {
-              bg: '#12151E',
-              surface: '#1B202D',
-              elevated: '#242B3C',
-              border: '#323B52',
-              cream: '#FAF7F2',
-              muted: '#B8C1D6',
-              gold: '#DFA946',
-              goldHover: '#ECB95B',
+              bg: '#0E111A',
+              surface: '#171C28',
+              elevated: '#212839',
+              border: '#2F384E',
+              cream: '#FBF7EF',
+              muted: '#B8C0D4',
+              gold: '#E4B456',
+              goldHover: '#F0C770',
             }
           }
         }
@@ -42,12 +43,19 @@
     };
   </script>
 
-  <!-- iPad, Safari & Touch Polish -->
+  <!-- Sanctuary Atmosphere, iPad Safari & Touch Polish -->
   <style>
     html, body {
       min-height: 100dvh;
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior-y: none;
+    }
+    body {
+      background-color: #0E111A;
+      background-image:
+        radial-gradient(ellipse 85% 42% at 50% -6%, rgba(228, 180, 86, 0.11), transparent 68%),
+        radial-gradient(ellipse 60% 40% at 50% 108%, rgba(92, 114, 178, 0.08), transparent 70%);
+      background-attachment: fixed;
     }
     button, a, [role="button"], input, textarea, summary {
       touch-action: manipulation;
@@ -57,17 +65,32 @@
       font-size: 16px;
     }
     .safe-shell {
-      padding-top: max(0.75rem, env(safe-area-inset-top));
-      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+      padding-top: max(0.85rem, env(safe-area-inset-top));
+      padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
       padding-left: max(0.875rem, env(safe-area-inset-left));
       padding-right: max(0.875rem, env(safe-area-inset-right));
     }
     @media (min-width: 700px) {
       .safe-shell {
-        padding-top: max(1rem, env(safe-area-inset-top));
-        padding-left: max(1.5rem, env(safe-area-inset-left));
-        padding-right: max(1.5rem, env(safe-area-inset-right));
+        padding-top: max(1.15rem, env(safe-area-inset-top));
+        padding-left: max(1.75rem, env(safe-area-inset-left));
+        padding-right: max(1.75rem, env(safe-area-inset-right));
       }
+    }
+    /* Warm candlelight backdrop for Welcome / Title Cards / Up Next / Finale */
+    .sanctuary-stage-card {
+      background:
+        radial-gradient(ellipse 75% 65% at 50% 35%, rgba(228, 180, 86, 0.14), transparent 70%),
+        linear-gradient(180deg, #141926 0%, #0C0F18 100%);
+    }
+    /* Warm brass-gold primary button */
+    .gold-cta {
+      background: linear-gradient(180deg, #F0C770 0%, #DFA844 100%);
+      box-shadow: 0 8px 28px rgba(228, 180, 86, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+    .gold-cta:hover {
+      background: linear-gradient(180deg, #F6D386 0%, #E7B452 100%);
+      box-shadow: 0 10px 32px rgba(228, 180, 86, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.55);
     }
     /* Ensure API-created YouTube iframe fills its 16:9 stage */
     #yt-player-host,
@@ -98,6 +121,15 @@
       border: 0 !important;
       background: #000 !important;
     }
+    /* Gentle auto-hiding fullscreen control bar */
+    #fs-floating-hud {
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #fs-floating-hud.hud-idle {
+      opacity: 0;
+      transform: translate(-50%, 10px);
+      pointer-events: none;
+    }
   </style>
 </head>
 <body class="bg-sanctuary-bg text-sanctuary-cream font-sans flex flex-col antialiased selection:bg-sanctuary-gold selection:text-sanctuary-bg">
@@ -125,16 +157,21 @@
   <div id="app-shell" class="safe-shell w-full max-w-6xl mx-auto flex-1 flex flex-col transition-all duration-200">
 
     <!-- =================================================================== -->
-    <!-- TOP BAR: SAVE STATUS + SHARE + MODE TOGGLE                          -->
+    <!-- TOP BAR: BRAND + CLOUD SYNC + MODE TOGGLE                           -->
     <!-- =================================================================== -->
-    <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3.5 shrink-0">
-      <!-- Left: Live Cloud Sync Status & Share Button -->
-      <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2.5 mb-4 pb-3 border-b border-sanctuary-border/55 shrink-0">
+      <!-- Left: Warm Sanctuary Brand + Live Cloud Sync Pill + Share -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <div class="hidden sm:flex items-center gap-2 pr-2 mr-1 border-r border-sanctuary-border/60">
+          <span class="text-sanctuary-gold text-lg leading-none" aria-hidden="true">&#10022;</span>
+          <span class="font-serif font-bold text-lg tracking-tight text-sanctuary-cream">Beloved Hymns</span>
+        </div>
+
         <button
           id="sync-pill"
           type="button"
-          class="inline-flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-full text-xs sm:text-sm font-semibold bg-sanctuary-surface hover:bg-sanctuary-elevated border border-sanctuary-border text-sanctuary-muted transition-colors active:scale-95"
-          title="Tap to set up live Firebase Cloud Sync across devices"
+          class="inline-flex items-center gap-2 px-3 py-2 min-h-[42px] rounded-full text-xs sm:text-sm font-semibold bg-sanctuary-surface/85 hover:bg-sanctuary-elevated border border-sanctuary-border/80 text-sanctuary-muted transition-colors active:scale-95"
+          title="Tap to manage live Firebase Cloud Sync across devices"
         >
           <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
           <span id="sync-text">Saved on this device</span>
@@ -143,7 +180,7 @@
         <button
           id="btn-open-share"
           type="button"
-          class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 min-h-[44px] rounded-full text-xs sm:text-sm font-bold bg-sanctuary-surface hover:bg-sanctuary-elevated text-sanctuary-cream border border-sanctuary-gold/45 transition-colors active:scale-95"
+          class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 min-h-[42px] rounded-full text-xs sm:text-sm font-bold bg-sanctuary-surface/85 hover:bg-sanctuary-elevated text-sanctuary-cream border border-sanctuary-gold/40 transition-colors active:scale-95"
         >
           <svg class="w-4 h-4 text-sanctuary-gold shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
@@ -152,8 +189,8 @@
         </button>
       </div>
 
-      <!-- Right: Segmented Mode Toggle ("Edit & Trim" | "Present Show") -->
-      <div role="tablist" aria-label="App Mode" class="inline-flex p-1 rounded-2xl bg-sanctuary-surface border border-sanctuary-border">
+      <!-- Right: Segmented Mode Toggle ("Edit & Pick" | "Present Show") -->
+      <div role="tablist" aria-label="App Mode" class="inline-flex p-1 rounded-2xl bg-sanctuary-surface/90 border border-sanctuary-border shadow-inner">
         <button
           id="tab-edit"
           type="button"
@@ -208,9 +245,9 @@
       <div id="primary-col" class="ipad-l:col-span-7 flex flex-col min-w-0">
 
         <!-- Hymn Header -->
-        <header id="present-header" class="mb-3">
-          <div class="flex flex-wrap items-center gap-2 mb-1.5">
-            <span id="header-hymn-counter" class="inline-flex items-center px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold tracking-wide uppercase bg-sanctuary-gold/15 text-sanctuary-gold border border-sanctuary-gold/35">
+        <header id="present-header" class="mb-3.5">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span id="header-hymn-counter" class="inline-flex items-center px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold tracking-widest uppercase bg-sanctuary-gold/15 text-sanctuary-gold border border-sanctuary-gold/35">
               Hymn 1 of 10
             </span>
             <span id="header-verse-note" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-sky-500/15 text-sky-200 border border-sky-400/35">
@@ -224,18 +261,18 @@
             </span>
           </div>
 
-          <h1 id="header-hymn-title" class="text-xl sm:text-3xl font-extrabold tracking-tight text-sanctuary-cream leading-snug">
+          <h1 id="header-hymn-title" class="font-serif text-2xl sm:text-4xl font-bold tracking-tight text-sanctuary-cream leading-tight">
             What a Friend We Have in Jesus
           </h1>
-          <p id="header-hymn-artist" class="text-base sm:text-xl text-sanctuary-gold font-semibold mt-0.5">
+          <p id="header-hymn-artist" class="text-base sm:text-xl text-sanctuary-gold font-semibold mt-1">
             Mahalia Jackson
           </p>
         </header>
 
         <!-- Sticky Wrapper for Video Player (sticks at top on iPad Landscape) -->
-        <div id="sticky-player-wrap" class="bg-sanctuary-bg z-10">
+        <div id="sticky-player-wrap" class="bg-transparent z-10">
           <!-- 16:9 VIDEO STAGE WITH STRICT MUTUALLY EXCLUSIVE OPAQUE OVERLAYS -->
-          <div id="video-stage" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border-2 border-sanctuary-border">
+          <div id="video-stage" class="relative w-full aspect-video bg-black rounded-3xl overflow-hidden shadow-[0_22px_60px_rgba(0,0,0,0.65),0_0_0_1px_rgba(228,180,86,0.22)] border border-sanctuary-gold/25">
 
             <!-- Empty mount point: YT.Player creates the iframe cleanly here (no src race condition) -->
             <div id="yt-player-host" class="w-full h-full"></div>
@@ -248,18 +285,18 @@
               controls
             ></video>
 
-            <!-- Warm Audio-Only Stage Card (Shown behind controls when a local MP3/M4A/WAV is playing) -->
+            <!-- Warm Audio-Only Stage Card (Shown behind controls when an audio file is playing) -->
             <div
               id="local-audio-badge"
-              class="hidden pointer-events-none absolute inset-0 z-[5] bg-gradient-to-b from-sanctuary-surface to-sanctuary-bg flex flex-col items-center justify-center text-center p-6"
+              class="hidden pointer-events-none absolute inset-0 z-[5] sanctuary-stage-card flex flex-col items-center justify-center text-center p-6"
             >
-              <div class="w-16 h-16 rounded-full bg-sanctuary-gold/15 border-2 border-sanctuary-gold/50 flex items-center justify-center mb-3 text-sanctuary-gold text-3xl" aria-hidden="true">
+              <div class="w-20 h-20 rounded-full bg-sanctuary-gold/15 border-2 border-sanctuary-gold/50 flex items-center justify-center mb-4 text-sanctuary-gold text-4xl shadow-lg" aria-hidden="true">
                 &#9835;
               </div>
-              <div id="local-audio-title" class="text-lg sm:text-2xl font-extrabold text-sanctuary-cream max-w-md truncate">
-                Local Audio Clip
+              <div id="local-audio-title" class="font-serif text-xl sm:text-3xl font-bold text-sanctuary-cream max-w-lg truncate">
+                Beloved Hymn Audio
               </div>
-              <div id="local-audio-filename" class="text-xs sm:text-sm text-sanctuary-muted font-mono mt-1 max-w-md truncate">
+              <div id="local-audio-filename" class="text-xs sm:text-sm text-sanctuary-muted font-mono mt-1.5 max-w-md truncate">
                 audio.mp3
               </div>
             </div>
@@ -272,58 +309,96 @@
               style="opacity: 0; display: none;"
             ></div>
 
-            <!-- FLOATING EXIT FULLSCREEN BUTTON (Visible ONLY while #video-stage is in Full Screen) -->
+            <!-- FLOATING EXIT FULLSCREEN BUTTON (Top-right while in Full Screen) -->
             <button
               id="btn-exit-stage-fs"
               type="button"
-              class="hidden absolute top-4 right-4 z-30 px-4 py-2.5 min-h-[44px] rounded-xl bg-black/65 hover:bg-black/90 text-white/90 hover:text-white border border-white/25 font-bold text-sm backdrop-blur-sm transition-opacity opacity-60 hover:opacity-100"
+              class="hidden absolute top-4 right-4 z-30 px-4 py-2.5 min-h-[44px] rounded-full bg-black/65 hover:bg-black/90 text-white/95 border border-white/25 font-bold text-sm backdrop-blur-md transition-opacity opacity-70 hover:opacity-100"
             >
               &#x2715; Exit Full Screen
             </button>
 
-            <!-- OVERLAY: WELCOME (Present Mode only, 100% Opaque) -->
-            <div id="overlay-welcome" class="hidden absolute inset-0 z-20 bg-sanctuary-bg flex flex-col items-center justify-center text-center p-4 sm:p-8 overflow-y-auto">
-              <p class="text-sanctuary-gold font-bold uppercase tracking-widest text-xs sm:text-sm mb-1.5">
-                Hymn Montage &bull; 10 Songs
-              </p>
-              <h2 id="welcome-title" class="text-xl sm:text-4xl font-extrabold text-sanctuary-cream leading-tight max-w-2xl mb-1">
-                What a Friend We Have in Jesus
-              </h2>
-              <p id="welcome-subtitle" class="text-sm sm:text-xl text-sanctuary-muted font-medium mb-4 sm:mb-6">
-                Mahalia Jackson &bull; 1st verse only
-              </p>
-              <button
-                id="btn-overlay-start"
-                type="button"
-                class="inline-flex items-center justify-center gap-2.5 px-7 sm:px-9 py-3.5 sm:py-4 min-h-[52px] rounded-2xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg font-extrabold text-base sm:text-xl shadow-lg active:scale-95 transition-transform"
-              >
-                <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M8 5v14l11-7z"/>
-                </svg>
-                Start Presentation
+            <!-- WHISPER-QUIET FLOATING FULLSCREEN CONTROL BAR (Auto-hides after 3s of stillness) -->
+            <div
+              id="fs-floating-hud"
+              class="hidden absolute bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-2 rounded-2xl bg-black/75 border border-white/20 backdrop-blur-md shadow-2xl"
+            >
+              <button id="btn-fs-prev" type="button" class="px-3.5 py-2 min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm active:scale-95 disabled:opacity-35">
+                &larr; Prev
+              </button>
+              <button id="btn-fs-play" type="button" class="px-5 py-2 min-h-[44px] rounded-xl gold-cta text-sanctuary-bg font-extrabold text-sm active:scale-95">
+                Pause
+              </button>
+              <button id="btn-fs-reveal" type="button" class="hidden px-4 py-2 min-h-[44px] rounded-xl bg-violet-500/80 hover:bg-violet-400 text-white font-extrabold text-sm active:scale-95">
+                &#10024; Reveal
+              </button>
+              <button id="btn-fs-next" type="button" class="px-3.5 py-2 min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm active:scale-95 disabled:opacity-35">
+                Next &rarr;
               </button>
             </div>
 
-            <!-- OVERLAY: TITLE CARD (100% Opaque) -->
-            <div id="overlay-titleCard" class="hidden absolute inset-0 z-20 bg-sanctuary-bg flex flex-col items-center justify-center text-center p-4 sm:p-8 overflow-y-auto">
-              <span id="tc-number" class="text-sanctuary-gold font-bold uppercase tracking-widest text-xs sm:text-base mb-1.5">
-                Hymn 1 of 10
-              </span>
-              <h2 id="tc-title" class="text-xl sm:text-5xl font-extrabold text-sanctuary-cream leading-tight max-w-3xl mb-1.5">
+            <!-- OVERLAY: WELCOME (Present Mode only, 100% Opaque Warm Sanctuary Stage) -->
+            <div id="overlay-welcome" class="hidden absolute inset-0 z-20 sanctuary-stage-card flex flex-col items-center justify-center text-center p-5 sm:p-10 overflow-y-auto">
+              <div class="flex items-center gap-3 text-sanctuary-gold/90 text-xs sm:text-sm font-bold uppercase tracking-[0.22em] mb-2.5">
+                <span class="w-8 h-px bg-sanctuary-gold/45"></span>
+                <span>&#10022; Ten Beloved Hymns &#10022;</span>
+                <span class="w-8 h-px bg-sanctuary-gold/45"></span>
+              </div>
+              <h2 id="welcome-title" class="font-serif text-2xl sm:text-5xl font-bold text-sanctuary-cream leading-tight max-w-2xl mb-2">
                 What a Friend We Have in Jesus
               </h2>
-              <p id="tc-artist" class="text-base sm:text-2xl text-sanctuary-gold font-semibold mb-1">
+              <p id="welcome-subtitle" class="text-sm sm:text-xl text-sanctuary-muted font-medium mb-6 sm:mb-8 max-w-xl">
+                Mahalia Jackson &bull; 1st verse only
+              </p>
+              <div class="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  id="btn-overlay-start"
+                  type="button"
+                  class="gold-cta inline-flex items-center justify-center gap-2.5 px-7 sm:px-9 py-3.5 sm:py-4 min-h-[56px] rounded-2xl text-sanctuary-bg font-extrabold text-base sm:text-xl active:scale-95 transition-transform"
+                >
+                  <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 5v14l11-7z"/>
+                  </svg>
+                  Begin Presentation
+                </button>
+                <button
+                  id="btn-overlay-start-fs"
+                  type="button"
+                  class="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 sm:py-4 min-h-[56px] rounded-2xl bg-sanctuary-surface/90 hover:bg-sanctuary-elevated text-sanctuary-cream font-bold text-sm sm:text-lg border border-sanctuary-gold/40 active:scale-95 transition-all"
+                >
+                  <svg class="w-5 h-5 text-sanctuary-gold shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                  </svg>
+                  Start Full Screen
+                </button>
+              </div>
+            </div>
+
+            <!-- OVERLAY: TITLE CARD (Concert Program Slide, 100% Opaque) -->
+            <div id="overlay-titleCard" class="hidden absolute inset-0 z-20 sanctuary-stage-card flex flex-col items-center justify-center text-center p-5 sm:p-10 overflow-y-auto">
+              <span id="tc-number" class="text-sanctuary-gold font-bold uppercase tracking-[0.25em] text-xs sm:text-base mb-2.5">
+                Hymn 1 of 10
+              </span>
+              <h2 id="tc-title" class="font-serif text-2xl sm:text-5xl font-bold text-sanctuary-cream leading-tight max-w-3xl mb-3">
+                What a Friend We Have in Jesus
+              </h2>
+              <div class="flex items-center gap-3 text-sanctuary-gold/60 my-1.5" aria-hidden="true">
+                <span class="w-12 h-px bg-sanctuary-gold/45"></span>
+                <span class="text-sm">&#10022;</span>
+                <span class="w-12 h-px bg-sanctuary-gold/45"></span>
+              </div>
+              <p id="tc-artist" class="text-lg sm:text-3xl text-sanctuary-gold font-semibold mt-1.5 mb-1">
                 Mahalia Jackson
               </p>
-              <p id="tc-section" class="text-xs sm:text-lg text-sanctuary-muted mb-4 sm:mb-5">
+              <p id="tc-section" class="text-xs sm:text-base text-sanctuary-muted/85 mb-5 sm:mb-6">
                 1st verse only
               </p>
               <div class="flex items-center gap-3 text-sm sm:text-base text-sanctuary-muted">
-                <span>Starting in <strong id="tc-countdown" class="text-sanctuary-cream">3</strong>s</span>
+                <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10">Starting in <strong id="tc-countdown" class="text-sanctuary-cream">3</strong>s</span>
                 <button
                   id="btn-skip-tc"
                   type="button"
-                  class="px-4 py-2 min-h-[44px] rounded-xl bg-sanctuary-surface hover:bg-sanctuary-elevated text-sanctuary-cream font-bold border border-sanctuary-border"
+                  class="px-4 py-2 min-h-[44px] rounded-xl bg-sanctuary-surface hover:bg-sanctuary-elevated text-sanctuary-cream font-bold border border-sanctuary-gold/35"
                 >
                   Play Now
                 </button>
@@ -331,21 +406,21 @@
             </div>
 
             <!-- OVERLAY: PAUSED BETWEEN HYMNS (100% Opaque) -->
-            <div id="overlay-pausedBetween" class="hidden absolute inset-0 z-20 bg-sanctuary-bg flex flex-col items-center justify-center text-center p-4 sm:p-8 overflow-y-auto">
-              <span class="px-3 py-1 rounded-full bg-sanctuary-gold/15 text-sanctuary-gold font-bold text-xs sm:text-sm uppercase tracking-wider mb-1.5">
+            <div id="overlay-pausedBetween" class="hidden absolute inset-0 z-20 sanctuary-stage-card flex flex-col items-center justify-center text-center p-5 sm:p-10 overflow-y-auto">
+              <span class="px-3.5 py-1 rounded-full bg-sanctuary-gold/15 text-sanctuary-gold font-bold text-xs sm:text-sm uppercase tracking-[0.2em] border border-sanctuary-gold/35 mb-3">
                 Up Next
               </span>
-              <h2 id="between-title" class="text-lg sm:text-3xl font-extrabold text-sanctuary-cream leading-tight max-w-2xl mb-1">
+              <h2 id="between-title" class="font-serif text-xl sm:text-4xl font-bold text-sanctuary-cream leading-tight max-w-2xl mb-1.5">
                 Jesus Loves Me
               </h2>
-              <p id="between-subtitle" class="text-sm sm:text-lg text-sanctuary-muted mb-4 sm:mb-6">
+              <p id="between-subtitle" class="text-sm sm:text-xl text-sanctuary-muted mb-6 sm:mb-8">
                 Reba McEntire &bull; 1st verse only, not chorus
               </p>
               <div class="flex items-center justify-center gap-3 flex-wrap">
                 <button
                   id="btn-between-next"
                   type="button"
-                  class="inline-flex items-center gap-2 px-6 sm:px-7 py-3 min-h-[48px] rounded-xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg font-extrabold text-base sm:text-lg shadow-lg active:scale-95 transition-transform"
+                  class="gold-cta inline-flex items-center gap-2.5 px-7 sm:px-8 py-3.5 min-h-[54px] rounded-2xl text-sanctuary-bg font-extrabold text-base sm:text-xl active:scale-95 transition-transform"
                 >
                   <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M8 5v14l11-7z"/>
@@ -355,27 +430,28 @@
                 <button
                   id="btn-between-replay"
                   type="button"
-                  class="inline-flex items-center gap-1.5 px-5 py-3 min-h-[48px] rounded-xl bg-sanctuary-surface hover:bg-sanctuary-elevated text-sanctuary-cream font-bold text-base border border-sanctuary-border"
+                  class="inline-flex items-center gap-1.5 px-5 py-3.5 min-h-[54px] rounded-2xl bg-sanctuary-surface hover:bg-sanctuary-elevated text-sanctuary-cream font-bold text-base border border-sanctuary-border"
                 >
-                  Replay
+                  &#8634; Replay Hymn
                 </button>
               </div>
             </div>
 
-            <!-- OVERLAY: END OF PRESENTATION (100% Opaque) -->
-            <div id="overlay-end" class="hidden absolute inset-0 z-20 bg-sanctuary-bg flex flex-col items-center justify-center text-center p-4 sm:p-8 overflow-y-auto">
-              <h2 class="text-xl sm:text-4xl font-extrabold text-sanctuary-cream mb-1.5">
-                End of Presentation
+            <!-- OVERLAY: END OF PRESENTATION (Warm Finale, 100% Opaque) -->
+            <div id="overlay-end" class="hidden absolute inset-0 z-20 sanctuary-stage-card flex flex-col items-center justify-center text-center p-5 sm:p-10 overflow-y-auto">
+              <div class="text-sanctuary-gold text-2xl sm:text-3xl mb-2" aria-hidden="true">&#10022;</div>
+              <h2 class="font-serif text-2xl sm:text-5xl font-bold text-sanctuary-cream mb-2">
+                Thank You for Listening
               </h2>
-              <p class="text-sm sm:text-lg text-sanctuary-muted max-w-lg mb-4 sm:mb-6">
-                All 10 hymns have finished playing.
+              <p class="text-sm sm:text-xl text-sanctuary-muted max-w-lg mb-6 sm:mb-8">
+                All ten beloved hymns have been shared.
               </p>
               <button
                 id="btn-play-again"
                 type="button"
-                class="inline-flex items-center gap-2 px-7 sm:px-8 py-3.5 sm:py-4 min-h-[52px] rounded-2xl bg-sanctuary-gold hover:bg-sanctuary-goldHover text-sanctuary-bg font-extrabold text-base sm:text-xl shadow-lg active:scale-95 transition-transform"
+                class="gold-cta inline-flex items-center gap-2.5 px-7 sm:px-9 py-3.5 sm:py-4 min-h-[56px] rounded-2xl text-sanctuary-bg font-extrabold text-base sm:text-xl active:scale-95 transition-transform"
               >
-                Play Again from Hymn 1
+                &#8634; Play Again from Hymn 1
               </button>
             </div>
 
@@ -583,131 +659,146 @@
         </div>
 
         <!-- ================================================================= -->
-        <!-- PRESENT MODE CONTROLS (DESIGNED FOR MOM 80+)                      -->
+        <!-- PRESENT MODE CONTROLS (DESIGNED WITH LOVE FOR MOM 80+)            -->
         <!-- ================================================================= -->
-        <section id="view-present" class="hidden mt-3.5 sm:mt-4 flex flex-col gap-3.5 sm:gap-4">
+        <section id="view-present" class="hidden mt-4 sm:mt-5 flex flex-col gap-4">
 
           <!-- Fast-Speed Testing Safety Banner (Prevents accidentally presenting at 3x/4x!) -->
-          <div id="present-speed-banner" class="hidden rounded-2xl bg-amber-500/20 border-2 border-amber-400/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div id="present-speed-banner" class="hidden rounded-2xl bg-amber-500/20 border-2 border-amber-400/60 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
             <span id="present-speed-banner-text" class="text-sm sm:text-base font-extrabold text-amber-200">
               &#9889; Rehearsal Speed: 3x
             </span>
             <button
               id="btn-reset-speed"
               type="button"
-              class="px-4 py-2 min-h-[42px] rounded-xl bg-amber-400 hover:bg-amber-300 text-sanctuary-bg font-extrabold text-xs sm:text-sm active:scale-95"
+              class="px-4 py-2 min-h-[44px] rounded-xl bg-amber-400 hover:bg-amber-300 text-sanctuary-bg font-extrabold text-xs sm:text-sm active:scale-95"
             >
               Reset to Normal (1x)
             </button>
           </div>
 
-          <!-- Guess the Singer Early Reveal Button (Shown ONLY while revealing in Present Mode) -->
-          <button
-            id="btn-reveal-now"
-            type="button"
-            class="hidden w-full flex items-center justify-center gap-2 px-5 py-3.5 min-h-[56px] rounded-2xl bg-violet-500/20 hover:bg-violet-500/30 text-violet-100 border-2 border-violet-400/60 font-extrabold text-lg active:scale-[0.98] transition-all"
-          >
-            <span>&#10024; Reveal Singer Now</span>
-          </button>
-
-          <!-- Clip Progress Bar + 5x2 Mobile / 10x1 iPad & Desktop Hymn Row -->
-          <div class="bg-sanctuary-surface rounded-2xl p-3.5 sm:p-4 border border-sanctuary-border">
-            <div class="flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base font-medium text-sanctuary-muted mb-2">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span id="present-status">Ready to start</span>
-                <span id="present-effects-pill" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-500/15 text-violet-200 border border-violet-400/35"></span>
-              </div>
-              <span id="present-time" class="tabular-nums font-bold text-sanctuary-cream">0:00 / 0:55</span>
-            </div>
-            <div class="w-full h-3 bg-sanctuary-bg rounded-full overflow-hidden border border-sanctuary-border/60">
-              <div id="present-progress" class="h-full bg-sanctuary-gold rounded-full transition-all duration-200" style="width: 0%;"></div>
-            </div>
-
-            <!-- 5x2 Grid on Phones, Single Row of 10 on iPad & Desktop -->
-            <div id="present-hymn-grid" class="grid grid-cols-5 ipad-p:grid-cols-10 gap-2 mt-3.5" aria-label="Select hymn 1 through 10">
-              <!-- Populated by JavaScript -->
-            </div>
-          </div>
-
-          <!-- Extra-Large Primary Button -->
+          <!-- Extra-Large Primary Play / Pause Button (Impossible to miss!) -->
           <button
             id="btn-primary-play"
             type="button"
-            class="w-full flex items-center justify-center gap-3 px-6 py-4 sm:py-5 min-h-[64px] rounded-2xl bg-sanctuary-gold hover:bg-sanctuary-goldHover active:scale-[0.98] text-sanctuary-bg font-extrabold text-xl sm:text-2xl shadow-lg transition-all focus:outline-none focus:ring-4 focus:ring-sanctuary-gold/50"
+            class="gold-cta w-full flex items-center justify-center gap-3.5 px-6 py-5 min-h-[72px] rounded-3xl active:scale-[0.985] text-sanctuary-bg font-extrabold text-xl sm:text-2xl tracking-tight transition-all focus:outline-none focus:ring-4 focus:ring-sanctuary-gold/50"
           >
             <span id="primary-play-icon" class="shrink-0">
               <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M8 5v14l11-7z"/>
               </svg>
             </span>
-            <span id="primary-play-label">Start Presentation</span>
+            <span id="primary-play-label">Begin Presentation</span>
           </button>
 
-          <!-- Previous / Next Controls -->
-          <div class="grid grid-cols-2 gap-3">
+          <!-- Guess the Singer Early Reveal Button (Shown ONLY while revealing in Present Mode) -->
+          <button
+            id="btn-reveal-now"
+            type="button"
+            class="hidden w-full flex items-center justify-center gap-2.5 px-5 py-4 min-h-[60px] rounded-2xl bg-violet-500/20 hover:bg-violet-500/30 text-violet-100 border-2 border-violet-400/60 font-extrabold text-lg sm:text-xl active:scale-[0.98] transition-all shadow-lg"
+          >
+            <span>&#10024; Reveal Singer Now</span>
+          </button>
+
+          <!-- Previous / Next Controls with Actual Song Names (So Mom Always Knows What's Next!) -->
+          <div class="grid grid-cols-2 gap-3.5">
             <button
               id="btn-prev"
               type="button"
-              class="flex items-center justify-center gap-2 px-4 py-4 min-h-[56px] rounded-2xl bg-sanctuary-surface hover:bg-sanctuary-elevated active:scale-95 text-sanctuary-cream font-bold text-lg sm:text-xl border-2 border-sanctuary-border transition-all disabled:opacity-40 disabled:pointer-events-none"
+              class="flex flex-col items-start justify-center px-4 sm:px-5 py-3.5 min-h-[68px] rounded-2xl bg-sanctuary-surface/95 hover:bg-sanctuary-elevated active:scale-[0.98] text-sanctuary-cream border-2 border-sanctuary-border hover:border-sanctuary-gold/40 transition-all disabled:opacity-35 disabled:pointer-events-none text-left"
             >
-              <svg class="w-6 h-6 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
-              </svg>
-              <span>Previous</span>
+              <span class="flex items-center gap-1.5 text-base sm:text-lg font-extrabold text-sanctuary-cream">
+                <svg class="w-5 h-5 text-sanctuary-gold shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+                </svg>
+                <span>Previous</span>
+              </span>
+              <span id="prev-hymn-hint" class="text-xs sm:text-sm text-sanctuary-muted truncate w-full mt-0.5">
+                Start of program
+              </span>
             </button>
 
             <button
               id="btn-next"
               type="button"
-              class="flex items-center justify-center gap-2 px-4 py-4 min-h-[56px] rounded-2xl bg-sanctuary-surface hover:bg-sanctuary-elevated active:scale-95 text-sanctuary-cream font-bold text-lg sm:text-xl border-2 border-sanctuary-border transition-all disabled:opacity-40 disabled:pointer-events-none"
+              class="flex flex-col items-end justify-center px-4 sm:px-5 py-3.5 min-h-[68px] rounded-2xl bg-sanctuary-surface/95 hover:bg-sanctuary-elevated active:scale-[0.98] text-sanctuary-cream border-2 border-sanctuary-border hover:border-sanctuary-gold/40 transition-all disabled:opacity-35 disabled:pointer-events-none text-right"
             >
-              <span>Next</span>
-              <svg class="w-6 h-6 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
-              </svg>
+              <span class="flex items-center gap-1.5 text-base sm:text-lg font-extrabold text-sanctuary-cream">
+                <span>Next Hymn</span>
+                <svg class="w-5 h-5 text-sanctuary-gold shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+                </svg>
+              </span>
+              <span id="next-hymn-hint" class="text-xs sm:text-sm text-sanctuary-muted truncate w-full mt-0.5">
+                Jesus Loves Me
+              </span>
             </button>
           </div>
 
-          <!-- Utility Row: Hymn List & Full Screen -->
-          <div class="grid grid-cols-2 gap-3">
+          <!-- Progress Bar + Comfortable 10-Hymn Program Strip -->
+          <div class="bg-sanctuary-surface/90 rounded-3xl p-4 sm:p-5 border border-sanctuary-border/85 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base font-medium text-sanctuary-muted mb-2.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="present-status" class="font-semibold text-sanctuary-cream/90">Ready to begin</span>
+                <span id="present-effects-pill" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-500/15 text-violet-200 border border-violet-400/35"></span>
+              </div>
+              <span id="present-time" class="tabular-nums font-mono font-bold text-sanctuary-gold">0:00 / 0:55</span>
+            </div>
+            <div class="w-full h-3.5 bg-sanctuary-bg rounded-full overflow-hidden border border-sanctuary-border/70">
+              <div id="present-progress" class="h-full bg-gradient-to-r from-[#D89B35] to-[#F4CF7B] rounded-full transition-all duration-200" style="width: 0%;"></div>
+            </div>
+
+            <!-- 5x2 Grid on Phones, Single Row of 10 on iPad & Desktop -->
+            <div id="present-hymn-grid" class="grid grid-cols-5 ipad-p:grid-cols-10 gap-2 mt-4" aria-label="Select hymn 1 through 10">
+              <!-- Populated by JavaScript -->
+            </div>
+          </div>
+
+          <!-- Utility Row: Full Program List & Full Screen Video -->
+          <div class="grid grid-cols-2 gap-3.5">
             <button
               id="btn-open-list"
               type="button"
-              class="flex items-center justify-center gap-2 px-4 py-3.5 min-h-[52px] rounded-2xl bg-sanctuary-surface/75 hover:bg-sanctuary-elevated text-sanctuary-cream font-semibold text-base sm:text-lg border border-sanctuary-border transition-colors"
+              class="flex items-center justify-center gap-2.5 px-4 py-4 min-h-[58px] rounded-2xl bg-sanctuary-surface/85 hover:bg-sanctuary-elevated text-sanctuary-cream font-bold text-base sm:text-lg border border-sanctuary-border hover:border-sanctuary-gold/35 transition-colors active:scale-[0.98]"
             >
               <svg class="w-5 h-5 text-sanctuary-gold shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
               </svg>
-              <span>Hymn List</span>
+              <span>All 10 Hymns</span>
             </button>
 
             <button
               id="btn-fullscreen"
               type="button"
-              class="flex items-center justify-center gap-2 px-4 py-3.5 min-h-[52px] rounded-2xl bg-sanctuary-surface/75 hover:bg-sanctuary-elevated text-sanctuary-cream font-semibold text-base sm:text-lg border border-sanctuary-border transition-colors"
+              class="flex items-center justify-center gap-2.5 px-4 py-4 min-h-[58px] rounded-2xl bg-sanctuary-surface/85 hover:bg-sanctuary-elevated text-sanctuary-cream font-bold text-base sm:text-lg border border-sanctuary-border hover:border-sanctuary-gold/35 transition-colors active:scale-[0.98]"
             >
               <svg class="w-5 h-5 text-sanctuary-gold shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
               </svg>
-              <span id="fullscreen-label">Full Screen</span>
+              <span id="fullscreen-label">Full Screen Video</span>
             </button>
           </div>
 
           <p class="hidden ipad-l:block text-center text-xs text-sanctuary-muted/60">
-            Keyboard Shortcuts: <strong class="text-sanctuary-muted">Space</strong> Play/Pause &bull;
+            Keyboard: <strong class="text-sanctuary-muted">Space</strong> Play/Pause &bull;
             <strong class="text-sanctuary-muted">&larr; / &rarr;</strong> Previous/Next &bull;
-            <strong class="text-sanctuary-muted">F</strong> Full Screen
+            <strong class="text-sanctuary-muted">F</strong> Full Screen &bull;
+            <strong class="text-sanctuary-muted">R</strong> Reveal Singer
           </p>
 
-          <!-- Compact Test Speed Bar in Present Mode (for quick 3x/4x full-show rehearsals) -->
-          <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-            <span class="text-xs font-bold text-sanctuary-muted mr-1">Test Speed:</span>
-            <button data-speed="1" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">1x</button>
-            <button data-speed="1.5" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">1.5x</button>
-            <button data-speed="2" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">2x</button>
-            <button data-speed="3" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">3x</button>
-            <button data-speed="4" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">4x</button>
-          </div>
+          <!-- Quiet Collapsible Rehearsal Speed Drawer (kept tucked away so Mom never taps it by mistake!) -->
+          <details class="text-center pt-1">
+            <summary class="cursor-pointer inline-block text-xs font-semibold text-sanctuary-muted/65 hover:text-sanctuary-muted select-none px-3 py-1">
+              Rehearsal Tools (Test Speed 1x&ndash;4x)
+            </summary>
+            <div class="flex flex-wrap items-center justify-center gap-1.5 mt-2">
+              <button data-speed="1" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">1x</button>
+              <button data-speed="1.5" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">1.5x</button>
+              <button data-speed="2" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">2x</button>
+              <button data-speed="3" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">3x</button>
+              <button data-speed="4" type="button" class="speed-btn px-3 min-h-[36px] rounded-lg text-xs font-bold border transition-colors">4x</button>
+            </div>
+          </details>
         </section>
       </div>
 
@@ -1565,6 +1656,11 @@
       localAudioFilename: document.getElementById('local-audio-filename'),
       stageCurtain: document.getElementById('stage-curtain'),
       btnExitStageFs: document.getElementById('btn-exit-stage-fs'),
+      fsFloatingHud: document.getElementById('fs-floating-hud'),
+      btnFsPrev: document.getElementById('btn-fs-prev'),
+      btnFsPlay: document.getElementById('btn-fs-play'),
+      btnFsReveal: document.getElementById('btn-fs-reveal'),
+      btnFsNext: document.getElementById('btn-fs-next'),
       overlays: {
         welcome: document.getElementById('overlay-welcome'),
         titleCard: document.getElementById('overlay-titleCard'),
@@ -1576,6 +1672,7 @@
       welcomeTitle: document.getElementById('welcome-title'),
       welcomeSubtitle: document.getElementById('welcome-subtitle'),
       btnOverlayStart: document.getElementById('btn-overlay-start'),
+      btnOverlayStartFs: document.getElementById('btn-overlay-start-fs'),
 
       tcNumber: document.getElementById('tc-number'),
       tcTitle: document.getElementById('tc-title'),
@@ -1612,7 +1709,9 @@
       primaryPlayIcon: document.getElementById('primary-play-icon'),
       primaryPlayLabel: document.getElementById('primary-play-label'),
       btnPrev: document.getElementById('btn-prev'),
+      prevHymnHint: document.getElementById('prev-hymn-hint'),
       btnNext: document.getElementById('btn-next'),
+      nextHymnHint: document.getElementById('next-hymn-hint'),
       btnOpenList: document.getElementById('btn-open-list'),
       btnFullscreen: document.getElementById('btn-fullscreen'),
       fullscreenLabel: document.getElementById('fullscreen-label'),
@@ -2511,9 +2610,15 @@
         el.testClipLabel.textContent = 'Step 3: Test My Clip';
       }
 
-      // Present mode "Reveal Singer Now" button
+      // Present mode "Reveal Singer Now" button (inline + fullscreen HUD)
       const showRevealBtn = (mode === 'present' && hasStarted && overlayState === 'none' && state.settings.guessMode && !singerRevealed);
       el.btnRevealNow.classList.toggle('hidden', !showRevealBtn);
+      el.btnFsReveal.classList.toggle('hidden', !showRevealBtn);
+
+      // Fullscreen HUD Prev / Next / Play sync
+      el.btnFsPrev.disabled = currentIndex <= 0;
+      el.btnFsNext.disabled = currentIndex >= state.hymns.length - 1;
+      el.btnFsPlay.textContent = isPlaying ? 'Pause' : (hasStarted ? 'Resume' : 'Begin');
 
       // Present mode extra-large primary button
       const playSvg = '<svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
@@ -2521,7 +2626,7 @@
 
       if (!hasStarted || overlayState === 'welcome') {
         el.primaryPlayIcon.innerHTML = playSvg;
-        el.primaryPlayLabel.textContent = 'Start Presentation';
+        el.primaryPlayLabel.textContent = 'Begin Presentation';
       } else if (overlayState === 'end') {
         el.primaryPlayIcon.innerHTML = playSvg;
         el.primaryPlayLabel.textContent = 'Play Again from Hymn 1';
@@ -2554,20 +2659,24 @@
 
     function renderHeader() {
       const hymn = state.hymns[currentIndex];
-      const hideArtist = (mode === 'present' && state.settings.guessMode && !singerRevealed);
+      const isPresent = (mode === 'present');
+      const hideArtist = (isPresent && state.settings.guessMode && !singerRevealed);
 
       el.headerCounter.textContent = `Hymn ${currentIndex + 1} of ${state.hymns.length}`;
       el.headerSection.textContent = `Goal: ${hymn.section}`;
+      // Hide editing badges in Present Show so Mom's screen stays serene and uncluttered
+      el.headerSection.classList.toggle('hidden', isPresent);
+      el.headerReady.classList.toggle('hidden', isPresent || !hymn.ready);
+
       el.headerTitle.textContent = hymn.title;
-      el.headerArtist.textContent = hideArtist ? "Who's Singing? (Listen closely...)" : hymn.artist;
-      el.headerReady.classList.toggle('hidden', !hymn.ready);
+      el.headerArtist.textContent = hideArtist ? "Listen closely — who's singing?" : hymn.artist;
 
       // Keep welcome overlay text in sync (don't spoil singer when Guess Mode is ON)
       const holdSec = Math.max(0, Number(state.settings.blackHoldSeconds ?? 10));
       el.welcomeTitle.textContent = hymn.title;
       el.welcomeSubtitle.textContent = state.settings.guessMode
-        ? `Guess the Singer Mode (${holdSec}s black + ${state.settings.revealSeconds}s fade-in) • ${hymn.section}`
-        : `${hymn.artist} • ${hymn.section}`;
+        ? `Guess the Singer • ${holdSec}s mystery hold + ${state.settings.revealSeconds}s gentle reveal`
+        : `${hymn.artist} • Ready when you are`;
     }
 
     function renderLyricsPanel() {
@@ -2749,19 +2858,26 @@
       }
       el.btnPrev.disabled = currentIndex <= 0;
       el.btnNext.disabled = currentIndex >= state.hymns.length - 1;
+      el.prevHymnHint.textContent = currentIndex > 0
+        ? state.hymns[currentIndex - 1].title
+        : 'Start of program';
+      el.nextHymnHint.textContent = currentIndex < state.hymns.length - 1
+        ? state.hymns[currentIndex + 1].title
+        : 'Final hymn';
 
       el.presentHymnGrid.innerHTML = state.hymns.map((h, i) => {
         const isCurrent = (i === currentIndex);
         const cls = isCurrent
-          ? 'bg-sanctuary-gold text-sanctuary-bg border-sanctuary-gold shadow'
+          ? 'gold-cta text-sanctuary-bg border-sanctuary-gold scale-[1.03]'
           : (h.ready
-            ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500/40 hover:bg-emerald-500/25'
-            : 'bg-sanctuary-bg text-sanctuary-cream border-sanctuary-border hover:bg-sanctuary-elevated');
+            ? 'bg-emerald-500/12 text-emerald-200 border-emerald-500/35 hover:bg-emerald-500/20'
+            : 'bg-sanctuary-bg text-sanctuary-cream border-sanctuary-border hover:bg-sanctuary-elevated hover:border-sanctuary-gold/40');
         return `
           <button
             type="button"
             data-present-hymn="${i}"
-            class="min-h-[48px] rounded-xl border-2 font-extrabold text-base transition-all active:scale-95 ${cls}"
+            title="Hymn ${i + 1}: ${escapeHtml(h.title)}"
+            class="min-h-[52px] rounded-2xl border-2 font-extrabold text-base sm:text-lg transition-all active:scale-95 ${cls}"
             aria-label="Play Hymn ${i + 1}: ${escapeHtml(h.title)}"
           >
             ${i + 1}
@@ -2784,12 +2900,14 @@
           <button
             type="button"
             data-modal-hymn="${i}"
-            class="w-full text-left flex items-center justify-between gap-3 p-3.5 min-h-[60px] rounded-2xl border-2 transition-colors ${isCurrent ? 'border-sanctuary-gold bg-sanctuary-elevated' : 'border-sanctuary-border bg-sanctuary-bg hover:bg-sanctuary-elevated'}"
+            class="w-full text-left flex items-center gap-3.5 p-4 min-h-[68px] rounded-2xl border-2 transition-all active:scale-[0.99] ${isCurrent ? 'border-sanctuary-gold bg-sanctuary-elevated shadow-md' : 'border-sanctuary-border/80 bg-sanctuary-bg hover:bg-sanctuary-elevated hover:border-sanctuary-gold/35'}"
           >
-            <div class="min-w-0">
-              <div class="text-xs font-extrabold uppercase tracking-wider text-sanctuary-gold">Hymn ${i + 1} &bull; ${escapeHtml(h.section)}</div>
-              <div class="font-bold text-base text-sanctuary-cream truncate">${escapeHtml(h.title)}</div>
-              <div class="text-sm text-sanctuary-muted truncate">${escapeHtml(h.artist)}</div>
+            <span class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-extrabold text-sm ${isCurrent ? 'gold-cta text-sanctuary-bg' : 'bg-sanctuary-surface text-sanctuary-gold border border-sanctuary-gold/35'}">
+              ${i + 1}
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="font-serif font-bold text-lg text-sanctuary-cream truncate">${escapeHtml(h.title)}</div>
+              <div class="text-sm text-sanctuary-gold/90 font-medium truncate">${escapeHtml(h.artist)}</div>
             </div>
             <span class="shrink-0 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-sanctuary-surface text-sanctuary-muted border border-sanctuary-border">
               ${formatTime(h.startSec)}&ndash;${formatTime(h.endSec)}
@@ -3829,9 +3947,19 @@
     el.btnResetSpeed.addEventListener('click', () => setPlaybackSpeed(1));
     el.btnRevealNow.addEventListener('click', revealSingerNow);
     el.btnOverlayStart.addEventListener('click', () => playHymnAt(currentIndex, false));
+    el.btnOverlayStartFs.addEventListener('click', () => {
+      enterStageFullscreen();
+      playHymnAt(currentIndex, false);
+    });
     el.btnPrimaryPlay.addEventListener('click', togglePlayPause);
     el.btnPrev.addEventListener('click', () => { if (currentIndex > 0) playHymnAt(currentIndex - 1, false); });
     el.btnNext.addEventListener('click', () => { if (currentIndex < state.hymns.length - 1) playHymnAt(currentIndex + 1, false); });
+
+    // Fullscreen Floating HUD Controls
+    el.btnFsPrev.addEventListener('click', () => { pokeFullscreenHud(); if (currentIndex > 0) playHymnAt(currentIndex - 1, false); });
+    el.btnFsNext.addEventListener('click', () => { pokeFullscreenHud(); if (currentIndex < state.hymns.length - 1) playHymnAt(currentIndex + 1, false); });
+    el.btnFsPlay.addEventListener('click', () => { pokeFullscreenHud(); togglePlayPause(); });
+    el.btnFsReveal.addEventListener('click', () => { pokeFullscreenHud(); revealSingerNow(); });
     el.btnSkipTc.addEventListener('click', () => { clearTitleCardTimer(); loadAndPlayCurrentVideo(state.hymns[currentIndex].startSec, true); });
     el.btnBetweenNext.addEventListener('click', () => playHymnAt(currentIndex + 1, false));
     el.btnBetweenReplay.addEventListener('click', () => playHymnAt(currentIndex, true));
@@ -3855,16 +3983,38 @@
 
     // Video-Only Fullscreen (fullscreens JUST #video-stage so black curtain, fade-out & title cards stay intact!)
     let isTheaterFs = false;
+    let fsHudTimer = null;
 
     function isStageFullscreen() {
       return Boolean(document.fullscreenElement || document.webkitFullscreenElement || isTheaterFs);
     }
 
+    function pokeFullscreenHud() {
+      if (!isStageFullscreen()) return;
+      el.fsFloatingHud.classList.remove('hud-idle');
+      clearTimeout(fsHudTimer);
+      fsHudTimer = setTimeout(() => {
+        if (isStageFullscreen() && isPlaying) {
+          el.fsFloatingHud.classList.add('hud-idle');
+        }
+      }, 3200);
+    }
+
     function syncFullscreenUi() {
       const active = isStageFullscreen();
-      el.fullscreenLabel.textContent = active ? 'Exit Full' : 'Full Screen';
+      el.fullscreenLabel.textContent = active ? 'Exit Full Screen' : 'Full Screen Video';
       el.btnExitStageFs.classList.toggle('hidden', !active);
+      el.fsFloatingHud.classList.toggle('hidden', !active);
+      if (active) {
+        pokeFullscreenHud();
+      } else {
+        clearTimeout(fsHudTimer);
+        el.fsFloatingHud.classList.remove('hud-idle');
+      }
     }
+
+    el.videoStage.addEventListener('mousemove', pokeFullscreenHud);
+    el.videoStage.addEventListener('touchstart', pokeFullscreenHud, { passive: true });
 
     function enterStageFullscreen() {
       const stage = el.videoStage;
