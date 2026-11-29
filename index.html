@@ -92,13 +92,20 @@
       background: linear-gradient(180deg, #F6D386 0%, #E7B452 100%);
       box-shadow: 0 10px 32px rgba(228, 180, 86, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.55);
     }
-    /* Ensure API-created YouTube iframe fills its 16:9 stage */
-    #yt-player-host,
+    /* Ensure API-created YouTube iframe fills its 16:9 stage (never override .hidden!) */
+    #yt-player-host {
+      width: 100%;
+      height: 100%;
+    }
     #yt-player-host iframe {
       width: 100%;
       height: 100%;
       border: 0;
       display: block;
+    }
+    #yt-player-host.hidden,
+    #local-video.hidden {
+      display: none !important;
     }
     /* Video-only fullscreen (native fullscreen + iPad Safari theater fallback) */
     #video-stage:fullscreen,
@@ -275,13 +282,14 @@
           <div id="video-stage" class="relative w-full aspect-video bg-black rounded-3xl overflow-hidden shadow-[0_22px_60px_rgba(0,0,0,0.65),0_0_0_1px_rgba(228,180,86,0.22)] border border-sanctuary-gold/25">
 
             <!-- Empty mount point: YT.Player creates the iframe cleanly here (no src race condition) -->
-            <div id="yt-player-host" class="w-full h-full"></div>
+            <div id="yt-player-host" class="absolute inset-0 w-full h-full"></div>
 
-            <!-- LOCAL VIDEO / AUDIO PLAYER (Zero Ads, Full 4x Speed, Works Offline) -->
+            <!-- LOCAL / FIREBASE CLOUD VIDEO & AUDIO PLAYER (Zero Ads, Full 4x Speed) -->
             <video
               id="local-video"
-              class="hidden w-full h-full object-contain bg-black"
+              class="hidden absolute inset-0 w-full h-full object-contain bg-black"
               playsinline
+              preload="metadata"
               controls
             ></video>
 
@@ -2087,12 +2095,9 @@
       if (!normalized) return false;
       state = normalized;
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-      if (!isSandboxedPreview()) {
-        try {
-          let hash = '#hymns=' + encodeStateToHash(state);
-          if (firebaseDbUrl) hash += '&db=' + encodeURIComponent(firebaseDbUrl);
-          window.history.replaceState(null, '', hash);
-        } catch (e) {}
+      // Keep URL bar clean when Firebase Cloud Sync is active (avoids stale #hymns=... hashes stripping mediaUrl on reload)
+      if (!isSandboxedPreview() && window.location.hash) {
+        try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
       }
       renderAll();
       syncMediaVisibility();
@@ -2211,9 +2216,9 @@
         firebasePollTimer = setInterval(() => pullFromFirebase(false), 10000);
       }
 
-      if (!isSandboxedPreview()) {
+      if (!isSandboxedPreview() && window.location.hash) {
         try {
-          window.history.replaceState(null, '', '#hymns=' + encodeStateToHash(state) + '&db=' + encodeURIComponent(firebaseDbUrl));
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
         } catch (e) {}
       }
       return true;
@@ -2239,51 +2244,60 @@
         try { localStorage.setItem(FIREBASE_URL_KEY, initialDb); } catch (e) {}
       }
 
-      const fromHash = decodeStateFromHash(window.location.hash);
-      if (fromHash) {
-        state = fromHash;
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-        setSyncStatus('synced', 'Loaded from link');
-        showToast('Loaded shared playlist!');
-        renderFirebaseStatus();
-        return;
-      }
-
+      // 1. Load localStorage first (preserves full cloud mediaUrl / mediaName / mediaPath!)
+      let loadedLocal = false;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const fromLocal = normalizeState(JSON.parse(raw));
           if (fromLocal) {
             state = fromLocal;
-            setSyncStatus('synced', 'Saved on this device');
-            renderFirebaseStatus();
-            return;
+            loadedLocal = true;
+            setSyncStatus('synced', firebaseDbUrl ? 'Connecting to cloud...' : 'Saved on this device');
           }
         }
       } catch (e) {}
 
-      state = JSON.parse(JSON.stringify(BAKED_DATA));
-      setSyncStatus('synced', 'Saved on this device');
+      // 2. Only apply #hymns=... URL hash when NOT using Firebase Cloud Sync (otherwise cloud is authoritative!)
+      if (!firebaseDbUrl) {
+        const fromHash = decodeStateFromHash(window.location.hash);
+        if (fromHash) {
+          state = fromHash;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          setSyncStatus('synced', 'Loaded from link');
+          showToast('Loaded shared playlist!');
+          renderFirebaseStatus();
+          return;
+        }
+      }
+
+      if (!loadedLocal) {
+        state = JSON.parse(JSON.stringify(BAKED_DATA));
+        setSyncStatus('synced', firebaseDbUrl ? 'Connecting to cloud...' : 'Saved on this device');
+      }
       renderFirebaseStatus();
     }
 
-    function saveState(showNotice = false) {
+    function saveState(showNotice = false, immediateCloud = false) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
 
-      if (!isSandboxedPreview()) {
+      // Only write #hymns=... into the address bar when offline/local (Firebase Cloud syncs everything including mediaUrl!)
+      if (!firebaseDbUrl && !isSandboxedPreview()) {
         try {
-          let hash = '#hymns=' + encodeStateToHash(state);
-          if (firebaseDbUrl) hash += '&db=' + encodeURIComponent(firebaseDbUrl);
-          window.history.replaceState(null, '', hash);
+          window.history.replaceState(null, '', '#hymns=' + encodeStateToHash(state));
         } catch (e) {}
       }
 
       if (firebaseDbUrl) {
         setSyncStatus('saving', 'Syncing...');
         clearTimeout(firebasePushTimer);
-        firebasePushTimer = setTimeout(() => pushToFirebase(), 350);
+        if (immediateCloud) {
+          pushToFirebase();
+        } else {
+          firebasePushTimer = setTimeout(() => pushToFirebase(), 300);
+        }
       } else {
         setSyncStatus('synced', 'Saved on this device');
       }
@@ -2580,6 +2594,7 @@
         }
       }
 
+      syncMediaVisibility();
       renderAll();
     }
 
@@ -3064,10 +3079,13 @@
       const media = getActiveNativeMedia(currentIndex);
       const hymn = state.hymns[currentIndex];
       if (media) {
-        // Pause YouTube so it never plays in the background
+        // Pause & strictly hide YouTube so it NEVER covers or plays behind the uploaded Cloud/Local video
         try { if (ytReady && ytPlayer) ytPlayer.pauseVideo(); } catch (e) {}
         el.ytPlayerHost.classList.add('hidden');
+        el.ytPlayerHost.style.display = 'none';
         el.localVideo.classList.remove('hidden');
+        el.localVideo.style.display = 'block';
+
         if (media.isAudioOnly) {
           el.localAudioTitle.textContent = hymn.title;
           el.localAudioFilename.textContent = media.name;
@@ -3079,12 +3097,24 @@
           el.localVideo.src = media.url;
           el.localVideo.dataset.loadedUrl = media.url;
           el.localVideo.load();
+          // Seek to startSec on metadata load so the real first frame displays cleanly
+          el.localVideo.addEventListener('loadedmetadata', () => {
+            if (el.localVideo.dataset.loadedUrl === media.url && el.localVideo.paused) {
+              try { el.localVideo.currentTime = Math.max(0, Number(state.hymns[currentIndex]?.startSec) || 0); } catch (e) {}
+            }
+            updateDurationFromPlayer();
+          }, { once: true });
         }
       } else {
         try { el.localVideo.pause(); } catch (e) {}
         el.localVideo.classList.add('hidden');
+        el.localVideo.style.display = 'none';
         el.localAudioBadge.classList.add('hidden');
         el.ytPlayerHost.classList.remove('hidden');
+        el.ytPlayerHost.style.display = 'block';
+        if (!ytPlayer && !ytReady) {
+          mountYouTubePlayer(hymn.videoId, hymn.startSec, false);
+        }
       }
     }
 
@@ -3269,7 +3299,8 @@
                 deleteFromFirebaseStorage(prevPath);
               }
               renderAll();
-              saveState(false);
+              syncMediaVisibility();
+              saveState(false, true);
               resolve(downloadUrl);
             } catch (err) {
               reject(err);
@@ -3621,13 +3652,20 @@
       setCurtainOpacity(useGuessFade ? 1 : 0);
 
       if (isLocalActive()) {
-        const startLocal = () => {
+        el.localVideo.playbackRate = playbackSpeed;
+        if (el.localVideo.readyState >= 1) {
           try { el.localVideo.currentTime = start; } catch (e) {}
-          el.localVideo.playbackRate = playbackSpeed;
           el.localVideo.play().catch(() => {});
-        };
-        if (el.localVideo.readyState >= 1) startLocal();
-        else el.localVideo.addEventListener('loadedmetadata', startLocal, { once: true });
+        } else {
+          const onMeta = () => {
+            try { if (start > 0) el.localVideo.currentTime = start; } catch (e) {}
+            el.localVideo.playbackRate = playbackSpeed;
+            el.localVideo.play().catch(() => {});
+          };
+          el.localVideo.addEventListener('loadedmetadata', onMeta, { once: true });
+          // Kick play() synchronously inside user gesture so iPad Safari allows seamless playback
+          el.localVideo.play().catch(() => {});
+        }
         return;
       }
 
@@ -4551,9 +4589,15 @@
     setMode('edit');
     syncMediaVisibility();
     startPolling();
-    mountYouTubePlayer(state.hymns[currentIndex].videoId, state.hymns[currentIndex].startSec, false);
     if (firebaseDbUrl) {
-      connectFirebase(firebaseDbUrl, false);
+      connectFirebase(firebaseDbUrl, false).then(() => {
+        syncMediaVisibility();
+        if (!isLocalActive() && !ytPlayer) {
+          mountYouTubePlayer(state.hymns[currentIndex].videoId, state.hymns[currentIndex].startSec, false);
+        }
+      });
+    } else if (!isLocalActive()) {
+      mountYouTubePlayer(state.hymns[currentIndex].videoId, state.hymns[currentIndex].startSec, false);
     }
   </script>
 </body>
